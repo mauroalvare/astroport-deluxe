@@ -6,15 +6,16 @@ Subject: [PATCH] fix(audio): honor live DualSense speaker volume on USB
 Read the Control Centre scale once per output block, not once per
 process. Preserve the launcher cap, hard mute, vibration channels and
 compatibility with hosts without the optional Kyty export. Exercise
-volume changes mid-stream with a test-only host.
+volume changes mid-stream with a test-only host, including when the
+first audio block precedes the renderer DLL.
 
 ---
 
 diff --git a/core/libs/prx/libSceAudioOut/CMakeLists.txt b/core/libs/prx/libSceAudioOut/CMakeLists.txt
-index 6a21149..23632b3 100644
+index 6a21149..c8908b2 100644
 --- a/core/libs/prx/libSceAudioOut/CMakeLists.txt
 +++ b/core/libs/prx/libSceAudioOut/CMakeLists.txt
-@@ -137,7 +137,18 @@ if(BUILD_TESTING)
+@@ -137,7 +137,19 @@ if(BUILD_TESTING)
      set_tests_properties(audio_out2_pad_half_volume PROPERTIES ENVIRONMENT
          "ASTROHYBRID_DS_SPEAKER=1;ASTROHYBRID_DS_SPEAKER_VOLUME=50")
      if(WIN32)
@@ -25,47 +26,66 @@ index 6a21149..23632b3 100644
 +        add_dependencies(audio_out2_pad_mix_tests audio_out2_test_host)
 +        add_test(NAME audio_out2_pad_live_volume COMMAND audio_out2_pad_mix_tests 0.5 $<TARGET_FILE:audio_out2_test_host>)
 +        add_test(NAME audio_out2_pad_live_muted COMMAND audio_out2_pad_mix_tests 0 $<TARGET_FILE:audio_out2_test_host>)
-+        set_tests_properties(audio_out2_pad_live_volume PROPERTIES ENVIRONMENT
++        add_test(NAME audio_out2_pad_late_host COMMAND audio_out2_pad_mix_tests 0.5 $<TARGET_FILE:audio_out2_test_host> --late-host)
++        set_tests_properties(audio_out2_pad_live_volume audio_out2_pad_late_host PROPERTIES ENVIRONMENT
 +            "ASTROHYBRID_DS_SPEAKER=1;ASTROHYBRID_DS_SPEAKER_VOLUME=50")
 +        set_tests_properties(audio_out2_pad_live_muted PROPERTIES ENVIRONMENT
 +            "ASTROHYBRID_DS_SPEAKER=0;ASTROHYBRID_DS_SPEAKER_VOLUME=100")
 +        set_tests_properties(audio_out2_pad_mix audio_out2_pad_muted audio_out2_pad_zero_volume audio_out2_pad_half_volume
-+            audio_out2_pad_live_volume audio_out2_pad_live_muted PROPERTIES ENVIRONMENT_MODIFICATION
++            audio_out2_pad_live_volume audio_out2_pad_live_muted audio_out2_pad_late_host PROPERTIES ENVIRONMENT_MODIFICATION
              "PATH=path_list_prepend:$<TARGET_FILE_DIR:libc>")
      endif()
  
 diff --git a/core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp b/core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp
-index 373b2b2..45ee591 100644
+index 373b2b2..e0159bd 100644
 --- a/core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp
 +++ b/core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp
-@@ -68,7 +68,7 @@ AudioOut2PadLayout AudioOut2PadLayoutForDriver(const char* driver) {
+@@ -7,6 +7,7 @@
+ #include <cmath>
+ #include <stdexcept>
+ #ifdef _WIN32
++#include <atomic>
+ #include <windows.h>
+ #endif
+ 
+@@ -67,8 +68,26 @@ AudioOut2PadLayout AudioOut2PadLayoutForDriver(const char* driver) {
+     return layout;
  }
  
++static float CurrentPadSpeakerScale() {
++#ifdef _WIN32
++    using SpeakerScale = float (*)();
++    static std::atomic<SpeakerScale> cached{nullptr};
++    auto getScale = cached.load(std::memory_order_relaxed);
++    if (getScale == nullptr) {
++        const auto host = GetModuleHandleA("kyty_gpu.dll");
++        if (host == nullptr) return 1.0f;
++        getScale = reinterpret_cast<SpeakerScale>(reinterpret_cast<void*>(GetProcAddress(host, "KytyGpuGetPadSpeakerScale")));
++        if (getScale == nullptr) getScale = [] { return 1.0f; };
++        cached.store(getScale, std::memory_order_relaxed);
++    }
++    return std::clamp(getScale(), 0.0f, 1.0f);
++#else
++    return 1.0f;
++#endif
++}
++
  void AudioOut2WritePadFrames(const float* pad, const AudioOut2PadLayout& layout, float* out, std::uint32_t frames) {
 -    static const float speakerGain = [] {
 +    static const float launcherGain = [] {
          const char* enabled = std::getenv("ASTROHYBRID_DS_SPEAKER");
          if (enabled != nullptr && enabled[0] == '0') return 0.0f;
          const char* volume = std::getenv("ASTROHYBRID_DS_SPEAKER_VOLUME");
-@@ -78,6 +78,16 @@ void AudioOut2WritePadFrames(const float* pad, const AudioOut2PadLayout& layout,
+@@ -78,6 +97,7 @@ void AudioOut2WritePadFrames(const float* pad, const AudioOut2PadLayout& layout,
          if (end == volume || *end != '\0') return 1.0f;
          return static_cast<float>(std::clamp(percent, 0L, 100L)) / 100.0f;
      }();
-+    float speakerGain = launcherGain;
-+#ifdef _WIN32
-+    using SpeakerScale = float (*)();
-+    static const SpeakerScale currentScale = []() -> SpeakerScale {
-+        const auto host = GetModuleHandleA("kyty_gpu.dll");
-+        if (host == nullptr) return nullptr;
-+        return reinterpret_cast<SpeakerScale>(reinterpret_cast<void*>(GetProcAddress(host, "KytyGpuGetPadSpeakerScale")));
-+    }();
-+    if (currentScale != nullptr) speakerGain *= std::clamp(currentScale(), 0.0f, 1.0f);
-+#endif
++    const float speakerGain = launcherGain * CurrentPadSpeakerScale();
      std::fill(out, out + static_cast<std::size_t>(frames) * layout.channels, 0.0f);
      for (std::uint32_t frame = 0; frame < frames; frame++) {
          const float* src = pad + static_cast<std::size_t>(frame) * AUDIO_OUT2_PAD_CHANNELS;
 diff --git a/core/libs/prx/libSceAudioOut/tests/AudioOut2PadMix.cpp b/core/libs/prx/libSceAudioOut/tests/AudioOut2PadMix.cpp
-index 74417bd..dce7936 100644
+index 74417bd..a07c1c1 100644
 --- a/core/libs/prx/libSceAudioOut/tests/AudioOut2PadMix.cpp
 +++ b/core/libs/prx/libSceAudioOut/tests/AudioOut2PadMix.cpp
 @@ -5,6 +5,9 @@
@@ -78,19 +98,25 @@ index 74417bd..dce7936 100644
  
  static void Require(bool value, const char*) {
      if (!value) std::abort();
-@@ -31,6 +34,24 @@ static void Accumulate(AudioOut2Route route, const float* data, std::uint32_t ch
+@@ -31,6 +34,30 @@ static void Accumulate(AudioOut2Route route, const float* data, std::uint32_t ch
  
  int main(int argc, char** argv) {
      const float expectedSpeakerGain = argc > 1 ? std::stof(argv[1]) : 1.0f;
 +#ifdef _WIN32
-+    if (argc == 3) {
++    if (argc >= 3) {
++        const float pad[] = {1.0f, -0.5f, 0.25f, -0.75f};
++        if (argc == 4 && std::string(argv[3]) == "--late-host") {
++            Require(GetModuleHandleA("kyty_gpu.dll") == nullptr, "host not loaded yet");
++            float out[AUDIO_OUT2_PAD_DEVICE_CHANNELS_MAX]{};
++            AudioOut2WritePadFrames(pad, AudioOut2PadLayoutForDriver(nullptr), out, 1);
++            Require(out[0] == expectedSpeakerGain && out[1] == -0.5f * expectedSpeakerGain, "launcher gain before host loads");
++        }
 +        const auto host = LoadLibraryA(argv[2]);
 +        Require(host != nullptr, "load test controller bridge");
 +        const auto setScale = reinterpret_cast<void (*)(float)>(reinterpret_cast<void*>(GetProcAddress(host, "SetTestScale")));
 +        Require(setScale != nullptr, "test scale control");
-+        const float pad[] = {1.0f, -0.5f, 0.25f, -0.75f};
 +        for (const auto& layout : {AudioOut2PadLayoutForDriver(nullptr), AudioOut2PadLayoutForDriver("pulseaudio")}) {
-+            for (float scale : {1.0f, 0.0f, 0.02f, 0.12f, 0.42f, 1.0f}) {
++            for (float scale : {0.0f, 0.02f, 0.12f, 0.42f, 1.0f}) {
 +                setScale(scale);
 +                float out[AUDIO_OUT2_PAD_DEVICE_CHANNELS_MAX]{};
 +                AudioOut2WritePadFrames(pad, layout, out, 1);
