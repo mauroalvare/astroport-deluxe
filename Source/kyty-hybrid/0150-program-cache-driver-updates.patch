@@ -1,4 +1,4 @@
-From f0432d2b97811f8362833b3b95fd375b89d89249 Mon Sep 17 00:00:00 2001
+From 3b6b886c2fc49b9cf51bcaad7b0de3028c03642e Mon Sep 17 00:00:00 2001
 From: AstroHybrid-contributors <noreply@localhost>
 Date: Sun, 13 Dec 2026 17:08:48 +0100
 Subject: [PATCH] perf(cache): reuse translated programs across compatible
@@ -8,19 +8,34 @@ Match the adapter, driver family, capabilities and codegen inputs.
 Keep native pipeline data version-bound, reject incompatible headers
 early and check device limits on replay. Test driver and limit changes.
 ---
- .../renderer/pipeline/pipelineCache.cpp       |  86 ++++----
- .../renderer/pipeline/programCacheHost.h      | 144 +++++++++++++
- .../renderer/pipeline/programDiskCache.cpp    |  89 ++++----
+ src/graphics/host_gpu/graphicContext.h        |   1 +
+ .../renderer/pipeline/pipelineCache.cpp       |  89 +++----
+ .../renderer/pipeline/programCacheHost.h      | 171 +++++++++++++
+ .../renderer/pipeline/programDiskCache.cpp    |  89 +++----
  .../renderer/pipeline/programDiskCache.h      |   3 +-
- tests/ProgramCacheHostTests.inc               | 203 ++++++++++++++++++
+ .../presentation/window/vulkanWindow.cpp      |   1 +
+ tests/ProgramCacheHostTests.inc               | 242 ++++++++++++++++++
  tests/ShaderProgramCacheTests.inc             |  23 ++
  tests/ShaderRecompilerComputeTests.cpp        |   1 +
- 7 files changed, 455 insertions(+), 94 deletions(-)
+ tests/shaderCfgTests.cpp                      |   4 +
+ 10 files changed, 530 insertions(+), 94 deletions(-)
  create mode 100644 src/graphics/host_gpu/renderer/pipeline/programCacheHost.h
  create mode 100644 tests/ProgramCacheHostTests.inc
 
+diff --git a/src/graphics/host_gpu/graphicContext.h b/src/graphics/host_gpu/graphicContext.h
+index 9ec58c25..caecfd2d 100644
+--- a/src/graphics/host_gpu/graphicContext.h
++++ b/src/graphics/host_gpu/graphicContext.h
+@@ -129,6 +129,7 @@ struct GraphicContext {
+ 	uint32_t                           subgroup_size                         = 0;
+ 	uint32_t                           min_subgroup_size                     = 0;
+ 	uint32_t                           max_subgroup_size                     = 0;
++	uint32_t                           max_compute_workgroup_subgroups       = 0;
+ 	uint32_t                           max_push_descriptors                  = 0;
+ 	vk::ShaderStageFlags               required_subgroup_size_stages         = {};
+ 	Common::Mutex                      queue_mutex;
 diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-index ed4cf596..d4ba324c 100644
+index ed4cf596..ccc3041c 100644
 --- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 +++ b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 @@ -37,6 +37,7 @@
@@ -76,31 +91,41 @@ index ed4cf596..d4ba324c 100644
  		options.shader_hash = params.hash;
  		options.user_data   = runtime.user_data;
  		options.back_code      = params.back_code;
-@@ -3174,6 +3179,7 @@ struct PipelineCache::ProgramCache {
+@@ -3144,6 +3149,9 @@ struct PipelineCache::ProgramCache {
+ 		};
+ 
+ 		// The permutation: stored, or emitted from a translation.
++		const auto fits = [&](const EmittedProgram& candidate) {
++			return !replay || ProgramCacheHost::ReplayFits(graphics, options, candidate.info, candidate.spirv);
++		};
+ 		std::optional<Permutation>                         compiled;
+ 		std::optional<ProgramDiskCache::PermutationRecord> reloaded; // from_disk
+ 		std::vector<uint8_t>       specialization_bytes;
+@@ -3174,6 +3182,7 @@ struct PipelineCache::ProgramCache {
  				translated_now = false;
  				if (!DiskPermutationMatches(fresh, loaded, options)) {
  					disk->Invalidate(stored->id);
-+					if (replay && !ProgramCacheHost::ReplayFits(graphics, stage, fresh.spirv)) return nullptr;
++					if (!fits(fresh)) return nullptr;
  					compiled = FinishPermutation(options, std::move(fresh), prep.specialization,
  					                             times, &words);
  					store    = true;
-@@ -3181,6 +3187,7 @@ struct PipelineCache::ProgramCache {
+@@ -3181,6 +3190,7 @@ struct PipelineCache::ProgramCache {
  				}
  			}
  			if (usable) {
-+				if (replay && !ProgramCacheHost::ReplayFits(graphics, stage, loaded.spirv)) return nullptr;
++				if (!fits(loaded)) return nullptr;
  				from_disk         = true;
  				reloaded          = stored;
  				times.spirv_words = loaded.spirv.size();
-@@ -3215,6 +3222,7 @@ struct PipelineCache::ProgramCache {
+@@ -3215,6 +3225,7 @@ struct PipelineCache::ProgramCache {
  			                               prep.specialization, push_data_cursor, key.static_state,
  			                               times);
  			translated_now = false;
-+			if (replay && !ProgramCacheHost::ReplayFits(graphics, stage, emitted.spirv)) return nullptr;
++			if (!fits(emitted)) return nullptr;
  			compiled = FinishPermutation(options, std::move(emitted), prep.specialization, times,
  			                             disk_on ? &words : nullptr);
  			store    = disk_on;
-@@ -3430,6 +3438,11 @@ struct PipelineCache::ProgramCache {
+@@ -3430,6 +3441,11 @@ struct PipelineCache::ProgramCache {
  		ShaderSanitizeStoredInputInfo(input_info);
  		if constexpr (std::is_same_v<InputInfo, ShaderVertexInputInfo>) {
  			input_info.param_alias_mask = 0;
@@ -112,7 +137,7 @@ index ed4cf596..d4ba324c 100644
  		}
  		auto& scratch = ThreadScratch();
  		ProgramKey key;
-@@ -3843,8 +3856,7 @@ struct PipelineCache::ProgramCache {
+@@ -3843,8 +3859,7 @@ struct PipelineCache::ProgramCache {
  		return Result::Ok;
  	}
  
@@ -122,7 +147,7 @@ index ed4cf596..d4ba324c 100644
  		if (Config::ShaderValidationEnabled() && SpirvValidator::AsyncEnabled()) {
  			validator = std::make_unique<SpirvValidator>();
  		}
-@@ -3885,7 +3897,7 @@ struct PipelineCache::ProgramCache {
+@@ -3885,7 +3900,7 @@ struct PipelineCache::ProgramCache {
  	std::mutex                                                  m_reuse_mutex;
  	size_t history_bytes = 0; // Guarded by m_reuse_mutex.
  	vk::Device                                                  device;
@@ -131,7 +156,7 @@ index ed4cf596..d4ba324c 100644
  	// Assigned by compiles running outside m_programs_mutex.
  	std::atomic<uint64_t> next_shader_id {0};
  	std::atomic<uint64_t> speculative_programs {0};
-@@ -5624,14 +5636,8 @@ bool NormalizeListSource(const GraphicContext& graphics, ShaderJournal::Source&
+@@ -5624,14 +5639,8 @@ bool NormalizeListSource(const GraphicContext& graphics, ShaderJournal::Source&
  		case ShaderJournal::Kind::Vertex: {
  			auto info = std::make_unique<ShaderVertexInputInfo>();
  			if (!load(*info)) return false;
@@ -148,7 +173,7 @@ index ed4cf596..d4ba324c 100644
  			store(*info);
  			return true;
  		}
-@@ -5645,6 +5651,7 @@ bool NormalizeListSource(const GraphicContext& graphics, ShaderJournal::Source&
+@@ -5645,6 +5654,7 @@ bool NormalizeListSource(const GraphicContext& graphics, ShaderJournal::Source&
  			auto info = std::make_unique<ShaderComputeInputInfo>();
  			if (!load(*info)) return false;
  			info->host_subgroup_size = graphics.SupportsComputeWave64() ? 64u : 32u;
@@ -156,7 +181,7 @@ index ed4cf596..d4ba324c 100644
  			store(*info);
  			return true;
  		}
-@@ -5861,7 +5868,7 @@ struct PipelineCache::StatsReporter {
+@@ -5861,7 +5871,7 @@ struct PipelineCache::StatsReporter {
  };
  
  PipelineCache::PipelineCache(GraphicContext& graphics)
@@ -165,7 +190,7 @@ index ed4cf596..d4ba324c 100644
        m_diagnostics(std::make_unique<PipelineDiagnostics>()) {
  	EXIT_NOT_IMPLEMENTED(!Common::Thread::IsMainThread());
  	// Each cache counts its generations in its own range, so a per-thread lookup memo left by a
-@@ -6084,16 +6091,14 @@ void PipelineCache::InitializeProgramDiskCache() {
+@@ -6084,16 +6094,14 @@ void PipelineCache::InitializeProgramDiskCache() {
  		}
  		path = std::filesystem::path("_PipelineCache") / (title_id + ".programs.bin");
  	}
@@ -186,7 +211,7 @@ index ed4cf596..d4ba324c 100644
  	settings.identity.insert(settings.identity.end(), device.begin(), device.end());
  	m_program_disk            = std::make_unique<ProgramDiskCache>(std::move(settings));
  	m_program_cache->disk     = m_program_disk.get();
-@@ -6705,25 +6710,10 @@ void FinishMeshStage(const GraphicContext& graphics, ShaderVertexInputInfo& vert
+@@ -6705,25 +6713,10 @@ void FinishMeshStage(const GraphicContext& graphics, ShaderVertexInputInfo& vert
  		ExitWithoutMeshShaders(graphics);
  	}
  	auto& mesh = vertex_info.mesh;
@@ -216,7 +241,7 @@ index ed4cf596..d4ba324c 100644
  	}
  }
  
-@@ -6990,10 +6980,7 @@ ShaderProgram PipelineCache::GetComputeProgram(const HW::ComputeShaderInfo& regs
+@@ -6990,10 +6983,7 @@ ShaderProgram PipelineCache::GetComputeProgram(const HW::ComputeShaderInfo& regs
  	// LDS lives in a device buffer (upstream b0bbaef1e; RenderExecutor binds it per dispatch,
  	// BindSharedMemory; KYTY_LDS_DEVICE_BUFFER, default auto), or is clamped (=0).
  	const auto requested = input_info.lds_size_dwords;
@@ -228,7 +253,7 @@ index ed4cf596..d4ba324c 100644
  	if (requested * 4u > lds.limit_bytes) {
  		// Once per shader, named.
  		static std::mutex                   warned_mutex;
-@@ -7054,8 +7041,7 @@ PipelineCache::SpeculativeResult PipelineCache::PrepareComputeProgramSpeculative
+@@ -7054,8 +7044,7 @@ PipelineCache::SpeculativeResult PipelineCache::PrepareComputeProgramSpeculative
  	if (read_failed()) {
  		return SpeculativeResult::ReadFailed;
  	}
@@ -240,15 +265,16 @@ index ed4cf596..d4ba324c 100644
          params, input_info, stage_prep, program, compile_ahead ? compile_ns : nullptr);
 diff --git a/src/graphics/host_gpu/renderer/pipeline/programCacheHost.h b/src/graphics/host_gpu/renderer/pipeline/programCacheHost.h
 new file mode 100644
-index 00000000..69f2bc53
+index 00000000..bd8b7aff
 --- /dev/null
 +++ b/src/graphics/host_gpu/renderer/pipeline/programCacheHost.h
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,171 @@
 +#ifndef EMULATOR_SRC_GRAPHICS_HOST_GPU_RENDERER_PIPELINE_PROGRAMCACHEHOST_H_
 +#define EMULATOR_SRC_GRAPHICS_HOST_GPU_RENDERER_PIPELINE_PROGRAMCACHEHOST_H_
 +
 +#include "graphics/host_gpu/graphicContext.h"
 +#include "graphics/shader/recompiler/CodegenOptions.h"
++#include "graphics/shader/recompiler/ShaderRecompiler.h"
 +#include "graphics/shader/shader.h"
 +
 +#include <algorithm>
@@ -267,7 +293,7 @@ index 00000000..69f2bc53
 +                           vk::DriverId driver_id, bool strict) {
 +	const auto& p = g.GetPhysicalDeviceProperties();
 +	const auto& l = p.limits;
-+	auto tag = fmt::format("program-host/2:{:08x}:{:08x}:{}:{}.{}.{}", p.vendorID, p.deviceID,
++	auto tag = fmt::format("program-host/3:{:08x}:{:08x}:{}:{}.{}.{}", p.vendorID, p.deviceID,
 +	                       static_cast<uint32_t>(driver_id), VK_API_VERSION_VARIANT(p.apiVersion),
 +	                       VK_API_VERSION_MAJOR(p.apiVersion), VK_API_VERSION_MINOR(p.apiVersion));
 +	tag.append(reinterpret_cast<const char*>(p11.deviceUUID.data()), VK_UUID_SIZE);
@@ -276,9 +302,9 @@ index 00000000..69f2bc53
 +		tag += fmt::format(":strict:{:08x}", p.driverVersion);
 +		tag.append(reinterpret_cast<const char*>(p.pipelineCacheUUID.data()), VK_UUID_SIZE);
 +	}
-+	tag += fmt::format(":wave:{}:{}:{}:{}:{}:{}:{}:{}", g.subgroup_size, g.min_subgroup_size,
++	tag += fmt::format(":wave:{}:{}:{}:{}:{}:{}:{}:{}:{}", g.subgroup_size, g.min_subgroup_size,
 +	                   g.max_subgroup_size, static_cast<uint32_t>(g.required_subgroup_size_stages),
-+	                   g.subgroup_size_control_enabled, g.SupportsComputeWave64(),
++	                   g.subgroup_size_control_enabled, g.SupportsComputeWave64(), g.max_compute_workgroup_subgroups,
 +	                   static_cast<uint32_t>(p11.subgroupSupportedStages),
 +	                   static_cast<uint32_t>(p11.subgroupSupportedOperations));
 +	tag += fmt::format(":cs:{}:{}:{}:{}:{}:{}:{}", l.maxComputeSharedMemorySize,
@@ -348,6 +374,7 @@ index 00000000..69f2bc53
 +	}
 +	const auto host_threads = ((logical_threads + mesh.wave_size - 1u) / mesh.wave_size) *
 +	                          std::min(mesh.host_subgroup_size, mesh.wave_size);
++	// Only the guest reservation is known here. ReplayFits checks staging after specialization.
 +	return host_threads != 0 && host_threads <= limits.maxMeshWorkGroupInvocations &&
 +	       host_threads <= limits.maxMeshWorkGroupSize[0] &&
 +	       mesh.max_vertices <= limits.maxMeshOutputVertices &&
@@ -355,10 +382,34 @@ index 00000000..69f2bc53
 +	       mesh.lds_size_dwords <= limits.maxMeshSharedMemorySize / sizeof(uint32_t);
 +}
 +
++// DefineMeshOutputs adds two allocation dwords and a shared array per Layer export.
++// Charge the guest LDS reservation once, even when the shader aliases it with 64-bit accesses.
++inline bool MeshMemoryFits(const ShaderMeshInputInfo& mesh,
++                           std::span<const ShaderRecompiler::IR::StageOutput> outputs, uint32_t limit_bytes) {
++	using namespace ShaderRecompiler::IR;
++	const uint64_t layers = std::ranges::count(outputs, StageOutputKind::Layer, &StageOutput::kind);
++	const uint64_t dwords = uint64_t {mesh.lds_size_dwords} + 2 + layers * mesh.max_vertices;
++	return dwords <= limit_bytes / sizeof(uint32_t);
++}
++
 +// Guest dimensions alone do not describe the host workgroup: a split wave or quad
 +// derivatives can reshape it. Kyty emits one entry point and a literal LocalSize.
-+inline bool ReplayFits(const GraphicContext& g, ShaderType stage, std::span<const uint32_t> words) {
++inline bool ReplayFits(const GraphicContext& g, const ShaderRecompiler::CompileOptions& options,
++                       const ShaderRecompiler::IR::CompiledShaderInfo& program, std::span<const uint32_t> words) {
++	const auto stage = options.stage;
 +	if (stage != ShaderType::Compute && stage != ShaderType::Mesh) return true;
++	if (program.stage != stage) return false;
++	const bool is_cs = stage == ShaderType::Compute;
++	uint32_t required = 0;
++	if (is_cs) {
++		required = g.ComputeSubgroupSize(program.wave_size, options.input_info.compute->host_subgroup_size);
++	} else {
++		const auto& mesh = options.input_info.vertex->mesh;
++		if (!MeshMemoryFits(mesh, program.info.outputs, g.mesh_shader_properties.maxMeshSharedMemorySize)) {
++			return false;
++		}
++		required = g.GraphicsSubgroupSize(vk::ShaderStageFlagBits::eMeshEXT, mesh.wave_size);
++	}
 +	if (words.size() < 5 || words[0] != spv::MagicNumber) return false;
 +	words = words.subspan(5);
 +	while (!words.empty()) {
@@ -368,7 +419,6 @@ index 00000000..69f2bc53
 +		    words[2] == spv::ExecutionModeLocalSize) {
 +			const auto& cs   = g.GetPhysicalDeviceProperties().limits;
 +			const auto& mesh = g.mesh_shader_properties;
-+			const bool is_cs = stage == ShaderType::Compute;
 +			const auto& size = is_cs ? cs.maxComputeWorkGroupSize : mesh.maxMeshWorkGroupSize;
 +			const auto limit = is_cs ? cs.maxComputeWorkGroupInvocations : mesh.maxMeshWorkGroupInvocations;
 +			uint64_t total = 1;
@@ -378,7 +428,9 @@ index 00000000..69f2bc53
 +				total *= n;
 +				if (total > limit) return false;
 +			}
-+			return true;
++			// VUID-VkPipelineShaderStageCreateInfo-pNext-02756 applies only when
++			// CreatePipelineInternal chains a required subgroup size, including for mesh.
++			return required == 0 || total <= uint64_t {required} * g.max_compute_workgroup_subgroups;
 +		}
 +		words = words.subspan(count);
 +	}
@@ -557,12 +609,24 @@ index d6f58ac4..fe3ad4bc 100644
  	std::deque<std::vector<uint8_t>> m_added; // records added by this run (stable storage)
  	std::vector<Record>     m_records;
  	std::unordered_map<Digest, std::vector<uint32_t>, DigestHash> m_sources;
+diff --git a/src/graphics/presentation/window/vulkanWindow.cpp b/src/graphics/presentation/window/vulkanWindow.cpp
+index ae14f4f1..dde6155d 100644
+--- a/src/graphics/presentation/window/vulkanWindow.cpp
++++ b/src/graphics/presentation/window/vulkanWindow.cpp
+@@ -1218,6 +1218,7 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics,
+ 	graphics.subgroup_size                 = properties11.subgroupSize;
+ 	graphics.min_subgroup_size             = subgroup_size_control.minSubgroupSize;
+ 	graphics.max_subgroup_size             = subgroup_size_control.maxSubgroupSize;
++	graphics.max_compute_workgroup_subgroups = subgroup_size_control.maxComputeWorkgroupSubgroups;
+ 	// KYTY_FUNCTION_ARRAY_SHRINK bounds SubgroupLocalInvocationId by the largest subgroup.
+ 	SpirvLocalArrays::SetMaxSubgroupSize(
+ 	    std::max(properties11.subgroupSize, subgroup_size_control.maxSubgroupSize));
 diff --git a/tests/ProgramCacheHostTests.inc b/tests/ProgramCacheHostTests.inc
 new file mode 100644
-index 00000000..3a906983
+index 00000000..fb8678dd
 --- /dev/null
 +++ b/tests/ProgramCacheHostTests.inc
-@@ -0,0 +1,203 @@
+@@ -0,0 +1,242 @@
 +// Included in ProgramCacheTests. Only the harness's cached properties are changed;
 +// no driver, system settings or production cache files are touched.
 +void CheckHostProfile() {
@@ -611,6 +675,7 @@ index 00000000..3a906983
 +  differs("compute group size", p.limits.maxComputeWorkGroupSize[1], 128u);
 +  differs("compute invocations", p.limits.maxComputeWorkGroupInvocations, 256u);
 +  differs("subgroup", g.subgroup_size, 64u);
++  differs("workgroup subgroups", g.max_compute_workgroup_subgroups, 8u);
 +  differs("control", g.compute_subgroup_size_control_enabled, true);
 +  differs("maintenance8", g.maintenance8_enabled, true);
 +  differs("mesh support", g.mesh_shader_enabled, false);
@@ -646,7 +711,12 @@ index 00000000..3a906983
 +                           (6u << 16) | spv::OpExecutionMode, 1, spv::ExecutionModeLocalSize, 2, 64, 1};
 +  p.limits.maxComputeWorkGroupInvocations = 128;
 +  for (auto &axis : p.limits.maxComputeWorkGroupSize) axis = 128;
-+  const auto fits = [&] { return ProgramCacheHost::ReplayFits(g, ShaderType::Compute, words); };
++  ShaderComputeInputInfo compute{};
++  ShaderRecompiler::CompileOptions compile{};
++  compile.input_info.compute = &compute;
++  ShaderRecompiler::IR::CompiledShaderInfo module{};
++  module.stage = ShaderType::Compute;
++  const auto fits = [&] { return ProgramCacheHost::ReplayFits(g, compile, module, words); };
 +  Require(name, "quad", fits(), "valid 2 x 64 group rejected");
 +  words[11] = 65;
 +  Require(name, "threads", !fits(), "group exceeding total limit accepted");
@@ -664,6 +734,39 @@ index 00000000..3a906983
 +  Require(name, "invalid size", !fits(), "zero-length instruction accepted");
 +  words[5] = (16u << 16) | spv::OpCapability;
 +  Require(name, "truncated", !fits(), "partial instruction accepted");
++  words[5] = (2u << 16) | spv::OpCapability;
++
++  // 128 invocations fit the axis and total limits, but need four required 32-wide subgroups.
++  g.max_compute_workgroup_subgroups = 2;
++  module.wave_size = 32;
++  Require(name, "no subgroup request", fits(), "applied a subgroup limit without a required size");
++  g.subgroup_size = g.max_subgroup_size = 64;
++  g.subgroup_size_control_enabled = g.compute_subgroup_size_control_enabled = true;
++  g.required_subgroup_size_stages = vk::ShaderStageFlagBits::eCompute | vk::ShaderStageFlagBits::eMeshEXT;
++  Require(name, "compute subgroup count", !fits(), "too many required subgroups accepted");
++  module.wave_size = 64;
++  Require(name, "compute subgroup boundary", fits(), "two required wave64 subgroups rejected");
++
++  auto vertex = std::make_unique<ShaderVertexInputInfo>();
++  auto &ms = vertex->mesh;
++  compile.input_info.vertex = vertex.get();
++  compile.stage = module.stage = ShaderType::Mesh;
++  ms.wave_size = module.wave_size = 32;
++  ms.max_vertices = 128;
++  ms.lds_size_dwords = 7168;
++  limits.maxMeshWorkGroupSize[1] = limits.maxMeshWorkGroupSize[2] = 128;
++  limits.maxMeshSharedMemorySize = 32768;
++  Require(name, "mesh subgroup count", !fits(), "mesh ignored required subgroup count");
++  g.max_compute_workgroup_subgroups = 4;
++  Require(name, "mesh subgroup boundary", fits(), "four required wave32 subgroups rejected");
++  limits.maxMeshSharedMemorySize = 28672;
++  Require(name, "mesh allocation", !fits(), "guest LDS left no room for mesh allocation");
++  limits.maxMeshSharedMemorySize += 8;
++  Require(name, "mesh allocation boundary", fits(), "exact mesh allocation rejected");
++  module.info.outputs.push_back({ShaderRecompiler::IR::StageOutputKind::Layer});
++  Require(name, "mesh Layer", !fits(), "shared Layer staging was not counted");
++  limits.maxMeshSharedMemorySize += ms.max_vertices * sizeof(uint32_t);
++  Require(name, "mesh Layer boundary", fits(), "exact mesh Layer budget rejected");
 +
 +  auto options = GetCodegenOptions();
 +  options.lds_limit_override = 0;
@@ -837,3 +940,25 @@ index b327bf7c..ba1506dd 100644
  #include "graphics/host_gpu/renderer/pipeline/programDiskCache.h"
  #include "graphics/host_gpu/renderer/pipeline/shaderPrecompile.h"
  #include "graphics/host_gpu/renderer/debug.h"
+diff --git a/tests/shaderCfgTests.cpp b/tests/shaderCfgTests.cpp
+index ec1d94d6..ca921a3f 100644
+--- a/tests/shaderCfgTests.cpp
++++ b/tests/shaderCfgTests.cpp
+@@ -8,6 +8,7 @@
+ #include "graphics/host_gpu/renderer/image/imageView.h"
+ #include "graphics/host_gpu/renderer/image/textureCommon.h"
+ #include "graphics/host_gpu/renderer/pipeline/blendMapping.h"
++#include "graphics/host_gpu/renderer/pipeline/programCacheHost.h"
+ #include "graphics/host_gpu/renderer/pipeline/shaderResourceBarrier.h"
+ #include "graphics/shader/recompiler/CodegenOptions.h"
+ #include "graphics/shader/recompiler/ShaderRecompiler.h"
+@@ -10638,6 +10639,9 @@ void TestMeshExportStorage() {
+     // when its four vertex exports and primitive exports are shared arrays.
+     Check(shared_bytes == 3840u * 4u + 192u * 4u + 8u && shared_bytes <= 28672u,
+           "mesh staging must retain guest LDS, shared Layer and allocation within the host budget");
++    Check(ProgramCacheHost::MeshMemoryFits(mesh, result.program.info.outputs, shared_bytes) &&
++              !ProgramCacheHost::MeshMemoryFits(mesh, result.program.info.outputs, shared_bytes - 1),
++          "replay shared memory budget must match the emitted Workgroup variables");
+     Check(private_bytes == (4u * 16u + 4u + 4u * 4u) * (64u / subgroup_size),
+           "mesh vertex and primitive exports lost their separate logical-lane storage");
+   }
