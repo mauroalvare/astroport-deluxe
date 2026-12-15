@@ -1,6 +1,6 @@
-From e804da1bed7979972bca3ce35c499b79ab74b6f5 Mon Sep 17 00:00:00 2001
+From 4ee8691241fa17e6ce4953356745cef9255862fb Mon Sep 17 00:00:00 2001
 From: Majed-allababedi <60163390+Majed-allababedi@users.noreply.github.com>
-Date: Tue, 15 Dec 2026 07:33:34 +0300
+Date: Tue, 15 Dec 2026 07:40:41 +0300
 Subject: [PATCH] fix(libSceFont): shape Arabic with bundled ICU and
  synchronize visual selections
 
@@ -323,7 +323,7 @@ index 0ae75346fe..db8a32def5 100644
              CXX_EXTENSIONS OFF
              CXX_VISIBILITY_PRESET hidden
 diff --git a/core/libs/prx/libSceFont/src/Text.cpp b/core/libs/prx/libSceFont/src/Text.cpp
-index cb3244f518..8f4c64a489 100644
+index cb3244f518..190ec99d48 100644
 --- a/core/libs/prx/libSceFont/src/Text.cpp
 +++ b/core/libs/prx/libSceFont/src/Text.cpp
 @@ -5,10 +5,17 @@
@@ -481,7 +481,7 @@ index cb3244f518..8f4c64a489 100644
      }
      if (state != SCE_FONT_OK) {
          data->magic = 0;
-+        data->~FontStringData();
++        std::destroy_at(&data->rangesMutex);
          fontMemory->iface->dealloc(fontMemory->mspace_handle, raw);
          return state;
      }
@@ -492,7 +492,7 @@ index cb3244f518..8f4c64a489 100644
 +    if (arabic && !LayoutArabic(*data)) {
 +        data->magic = 0;
 +        fontMemory->iface->dealloc(fontMemory->mspace_handle, data->characters);
-+        data->~FontStringData();
++        std::destroy_at(&data->rangesMutex);
 +        fontMemory->iface->dealloc(fontMemory->mspace_handle, raw);
 +        return SCE_FONT_ERROR_ALLOCATION_FAILED;
 +    }
@@ -504,7 +504,7 @@ index cb3244f518..8f4c64a489 100644
      data->magic = 0;
      if (data->characters) memory->iface->dealloc(memory->mspace_handle, data->characters);
 +    ReleaseViews(*data);
-+    data->~FontStringData();
++    std::destroy_at(&data->rangesMutex);
      memory->iface->dealloc(memory->mspace_handle, data);
      *pFontString = nullptr;
      return SCE_FONT_OK;
