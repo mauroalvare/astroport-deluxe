@@ -1,4 +1,4 @@
-From 32e370e1cca05750967c6d8ae341b9e033b1d7ff Mon Sep 17 00:00:00 2001
+From f0432d2b97811f8362833b3b95fd375b89d89249 Mon Sep 17 00:00:00 2001
 From: AstroHybrid-contributors <noreply@localhost>
 Date: Sun, 13 Dec 2026 17:08:48 +0100
 Subject: [PATCH] perf(cache): reuse translated programs across compatible
@@ -8,29 +8,29 @@ Match the adapter, driver family, capabilities and codegen inputs.
 Keep native pipeline data version-bound, reject incompatible headers
 early and check device limits on replay. Test driver and limit changes.
 ---
- .../renderer/pipeline/pipelineCache.cpp       |  86 ++++-----
- .../renderer/pipeline/programCacheHost.h      | 144 ++++++++++++++
- .../renderer/pipeline/programDiskCache.cpp    |  89 ++++-----
+ .../renderer/pipeline/pipelineCache.cpp       |  86 ++++----
+ .../renderer/pipeline/programCacheHost.h      | 144 +++++++++++++
+ .../renderer/pipeline/programDiskCache.cpp    |  89 ++++----
  .../renderer/pipeline/programDiskCache.h      |   3 +-
- tests/ProgramCacheHostTests.inc               | 179 ++++++++++++++++++
- tests/ShaderProgramCacheTests.inc             |  23 +++
+ tests/ProgramCacheHostTests.inc               | 203 ++++++++++++++++++
+ tests/ShaderProgramCacheTests.inc             |  23 ++
  tests/ShaderRecompilerComputeTests.cpp        |   1 +
- 7 files changed, 431 insertions(+), 94 deletions(-)
+ 7 files changed, 455 insertions(+), 94 deletions(-)
  create mode 100644 src/graphics/host_gpu/renderer/pipeline/programCacheHost.h
  create mode 100644 tests/ProgramCacheHostTests.inc
 
 diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-index ed4cf596..2959564c 100644
+index ed4cf596..d4ba324c 100644
 --- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 +++ b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-@@ -34,6 +34,7 @@
- #include "graphics/host_gpu/renderer/pipeline/pipelineLibrary.h"
- #include "graphics/host_gpu/renderer/pipeline/pipelineList.h"
- #include "graphics/host_gpu/renderer/pipeline/pipelineCompileQueue.h"
-+#include "graphics/host_gpu/renderer/pipeline/programCacheHost.h"
+@@ -37,6 +37,7 @@
  #include "graphics/host_gpu/renderer/pipeline/programDiskCache.h"
  #include "graphics/host_gpu/renderer/pipeline/rtSession.h"
  #include "graphics/host_gpu/renderer/pipeline/shaderPrecompile.h"
++#include "graphics/host_gpu/renderer/pipeline/programCacheHost.h"
+ #include "graphics/host_gpu/renderer/pipeline/stagePrepWorker.h"
+ #include "graphics/host_gpu/renderer/pipeline/shaderCodeSnapshot.h"
+ #include "graphics/host_gpu/renderer/render.h"
 @@ -273,7 +274,7 @@ bool ReadDriverCacheFile(const std::filesystem::path& file_path, const std::stri
  	const auto   path = Common::PathToString(file_path);
  	Common::File file(file_path, Common::File::Mode::Read);
@@ -559,10 +559,10 @@ index d6f58ac4..fe3ad4bc 100644
  	std::unordered_map<Digest, std::vector<uint32_t>, DigestHash> m_sources;
 diff --git a/tests/ProgramCacheHostTests.inc b/tests/ProgramCacheHostTests.inc
 new file mode 100644
-index 00000000..b3c6d504
+index 00000000..3a906983
 --- /dev/null
 +++ b/tests/ProgramCacheHostTests.inc
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,203 @@
 +// Included in ProgramCacheTests. Only the harness's cached properties are changed;
 +// no driver, system settings or production cache files are touched.
 +void CheckHostProfile() {
@@ -588,10 +588,14 @@ index 00000000..b3c6d504
 +  const auto base = tag();
 +  const auto pinned = tag(true);
 +  ++p.driverVersion;
-+  ++p.pipelineCacheUUID[0];
-+  ++p.apiVersion; // patch level only
-+  Require(name, "update", tag() == base && tag(true) != pinned && tag(true) != base,
++  Require(name, "driver version", tag() == base && tag(true) != pinned && tag(true) != base,
 +          "the driver build changed the reusable profile, or strict mode shared it");
++  const auto updated = tag(true);
++  ++p.pipelineCacheUUID[0];
++  Require(name, "pipeline UUID", tag() == base && tag(true) != updated,
++          "the pipeline UUID changed the reusable profile, or strict mode ignored it");
++  ++p.apiVersion; // patch level only
++  Require(name, "API patch", tag() == base, "a patch-level API update invalidated programs");
 +  const auto differs = [&](const char *field, auto &value, auto other) {
 +    const auto saved = value;
 +    value = other;
@@ -604,6 +608,8 @@ index 00000000..b3c6d504
 +  differs("driver family", driver, vk::DriverId::eAmdProprietary);
 +  differs("API", p.apiVersion, VK_API_VERSION_1_2);
 +  differs("LDS", p.limits.maxComputeSharedMemorySize, 32768u);
++  differs("compute group size", p.limits.maxComputeWorkGroupSize[1], 128u);
++  differs("compute invocations", p.limits.maxComputeWorkGroupInvocations, 256u);
 +  differs("subgroup", g.subgroup_size, 64u);
 +  differs("control", g.compute_subgroup_size_control_enabled, true);
 +  differs("maintenance8", g.maintenance8_enabled, true);
@@ -648,6 +654,12 @@ index 00000000..b3c6d504
 +  p.limits.maxComputeWorkGroupSize[1] = 63;
 +  Require(name, "axis", !fits(), "group exceeding axis limit accepted");
 +  p.limits.maxComputeWorkGroupSize[1] = 128;
++  words[12] = 0;
++  Require(name, "zero dimension", !fits(), "zero-sized group accepted");
++  words[12] = 1;
++  words[9] = spv::ExecutionModeLocalSizeHint;
++  Require(name, "missing size", !fits(), "a size hint was treated as the workgroup size");
++  words[9] = spv::ExecutionModeLocalSize;
 +  words[5] = 0;
 +  Require(name, "invalid size", !fits(), "zero-length instruction accepted");
 +  words[5] = (16u << 16) | spv::OpCapability;
@@ -689,9 +701,11 @@ index 00000000..b3c6d504
 +  const auto programs = root / "driver-update-test.programs.bin";
 +  const auto native = root / "driver-update-test.native.bin";
 +  const auto known = root / "driver-update-test.known";
++  const auto journal = root / "driver-update-test.shaders";
 +  RemoveTestFile(programs);
 +  RemoveTestFile(native);
 +  RemoveTestFile(known);
++  RemoveTestFile(journal);
 +  ScopedEnv title("ASTROHYBRID_CACHE_TITLE_ID", "PPSA00000");
 +  ScopedEnv native_file("KYTY_PIPELINE_CACHE_PATH", native.string().c_str());
 +  ScopedEnv file("KYTY_PROGRAM_CACHE_PATH", programs.string().c_str());
@@ -704,11 +718,20 @@ index 00000000..b3c6d504
 +  ScopedEnv keep_known("KYTY_PIPELINE_KNOWN", "1");
 +  ScopedEnv known_file("KYTY_PIPELINE_KNOWN_PATH", known.string().c_str());
 +  const std::vector<std::vector<u32>> shaders{DispatchShader(1), DispatchShader(2), DispatchShader(3)};
-+  const auto cold = RunDispatches(harness, name, shaders);
++  // Exercise disk-backed journal replay for compute and direct cache lookups for graphics.
++  const auto dispatch = [&] {
++    ScopedEnv record("KYTY_SHADER_PRECOMPILE", "1");
++    ScopedEnv path("KYTY_SHADER_PRECOMPILE_PATH", journal.string().c_str());
++    ScopedEnv wait("KYTY_SHADER_PRECOMPILE_WAIT", "1");
++    return RunDispatches(harness, name, shaders);
++  };
++  const auto cold = dispatch();
 +  harness.CheckRasterization(false);
 +  const auto before = PipelineCache::Totals();
 +  ++p.driverVersion;
-+  Require(name, "output", cold == RunDispatches(harness, name, shaders), "changed compute output");
++  Require(name, "output", cold == dispatch(), "changed compute output");
++  Require(name, "journal", PipelineCache::Totals().replayed - before.replayed == shaders.size(),
++          "the updated driver did not replay the compute programs before dispatch");
 +  harness.CheckRasterization(false);
 +  const auto after = PipelineCache::Totals();
 +  const auto count = after.programs - before.programs;
@@ -738,6 +761,7 @@ index 00000000..b3c6d504
 +  RemoveTestFile(programs);
 +  RemoveTestFile(native);
 +  RemoveTestFile(known);
++  RemoveTestFile(journal);
 +  std::printf("[gpu]     %-32s ok (%" PRIu64 " programs, %" PRIu64 " hits, %" PRIu64
 +              " translations after simulated update; changed limits and strict mode missed)\n",
 +              name, count, hits, translated);
