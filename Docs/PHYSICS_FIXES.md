@@ -163,5 +163,10 @@ Left out: KytyPS5's own Havok missing-contact-shape guard (the port has the same
 - **Applier:** `FORK_BASE_EXE=<clean setup exe> python forkverify.py <Build/RunHybrid>` rebuilds every variant exe
   with the Python reference applier and compares it byte for byte. It passes on the launcher's Setup output, and on
   an old install upgraded by the launcher at launch (no fixes before, all 9 variants fixed after).
+- **Launcher tests:** `Tests/AstroHybrid.App.Tests/ForkPatchesTests.cs` (17 tests, no game files needed). They build a
+  stand-in game executable from the patch data with the code moved to other addresses, in two layouts, and check that
+  Setup finds every spot, adds the fixes correctly and changes nothing else. They also check that Setup refuses a game
+  with a missing, duplicate or changed spot, or an already patched one, and that the graphics options switch back to
+  the exact bytes and leave an unknown game alone. Every dropdown choice must still name exactly one patch.
 
 Still broken: [PHYSICS_KNOWN_ISSUES.md](PHYSICS_KNOWN_ISSUES.md).
