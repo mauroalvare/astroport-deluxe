@@ -102,6 +102,8 @@ The original download used patches 0001–0027. Build the current runtime with e
   changes the default device, and retried once per second while there is none. `0159` keeps a context alive while
   another thread uses it. Same format as `0060`–`0129`: one upstream commit per patch, with its author, its
   `(cherry picked from commit …)` line and a note on what the pinned base needed. `0152`, `0157` and `0158` are tests.
+- `0186-perf-libkernel-keep-the-CPU-briefly-before-a-waiting.patch`: on Windows a thread that waits by yielding
+  keeps its CPU for about 50 us before it gives it away, and yields at least every 0.25 ms or so.
 
 ```
 git clone https://github.com/boykopovar/AnyPS5.git anyps5
