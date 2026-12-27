@@ -390,8 +390,8 @@ namespace AstroHybrid.App.Services
                 int spots = sites.Count;
                 sites.AddRange(graphics.Where(g => g.Length > 0).Select(g => (g.Guest, g.Length)));
                 int records = sites.Sum(s => 8 + s.Length);
-                int table = GraphicsEntry * graphics.Count + GraphicsFooter;
-                var result = new byte[rawPointer + data.SectionSize + table + records + BackFooter];
+                int tableSize = GraphicsEntry * graphics.Count + GraphicsFooter;
+                var result = new byte[rawPointer + data.SectionSize + tableSize + records + BackFooter];
                 Buffer.BlockCopy(exe, 0, result, 0, exe.Length);
                 bool gap = sizeOfImage < sectionRva;
                 int headers = 0;
