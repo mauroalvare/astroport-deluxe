@@ -6,10 +6,12 @@
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File Tools\release\make_release.ps1 [-Out E:\...] [-Version 1.0.0]
 # -AllowStaleRuntime <SHA-256> packs a kyty_gpu.dll that was not built from this source tree's patch series,
 # only the one with that SHA-256.
+# -NoPackageReader leaves out tools\ps5pkgx.exe (third-party code from far-ps5pkg): setup then takes a dump folder only.
 param(
     [string]$Out = 'E:\AstroHybrid-Work\release',
     [string]$Version = '1.0.0',
-    [string]$AllowStaleRuntime = ''
+    [string]$AllowStaleRuntime = '',
+    [switch]$NoPackageReader
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -67,7 +69,7 @@ if (Test-Path $linuxSh) {
 # AnyPS5's relinker (needs only the Universal C runtime that ships with Windows 10/11).
 Copy-Item (Join-Path $root 'Build\anyps5\core\relinker\relinker.exe') (Join-Path $stage 'tools')
 # The PS5 package/image reader setup uses for .pkg, .ffpfsc, .ffpfs, .ffpkg and .exfat sources (far-ps5pkg's GPL-2.0 core, statically linked).
-Copy-Item (Join-Path $root 'Build\anyps5\3rdparty\ps5pkg\ps5pkgx.exe') (Join-Path $stage 'tools')
+if (-not $NoPackageReader) { Copy-Item (Join-Path $root 'Build\anyps5\3rdparty\ps5pkg\ps5pkgx.exe') (Join-Path $stage 'tools') }
 
 # Runtime next to the game, taken from the working install (hard links resolve to real copies).
 $src = Join-Path $root 'Build\RunHybrid'
