@@ -1,21 +1,22 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: AstroHybrid contributors <noreply@localhost>
+Date: Sun, 27 Dec 2026 07:20:32 -0300
 Subject: [PATCH] linux: enable FSR 3.1/4.1.2 upscaling via dlopen and safe
  device features
 
 ---
- CMakeLists.txt                                     |  14 +
- src/fsr_linux/include/api/include/ffx_api.h        | 217 +++++++++++++++
- src/fsr_linux/include/api/include/ffx_api_loader.h |   8 +
- src/fsr_linux/include/api/include/ffx_api_types.h  | 257 +++++++++++++++++
- src/fsr_linux/include/api/include/vk/ffx_api_vk.h  | 308 +++++++++++++++++++++
- .../include/upscalers/include/ffx_upscale.h        | 230 +++++++++++++++
- src/graphics/host_gpu/renderer/dlss.h              |   3 +
- src/graphics/host_gpu/renderer/fsr.cpp             |   9 +-
- src/graphics/host_gpu/renderer/fsr.inc             | 173 ++++++++++--
- src/graphics/host_gpu/renderer/fsrLinuxPolicy.h    | 206 ++++++++++++++
- src/graphics/presentation/window/vulkanWindow.cpp  |  68 +++++
- tests/LinuxFsrPolicyTests.cpp                      | 120 ++++++++
+ CMakeLists.txt                                |  14 +
+ src/fsr_linux/include/api/include/ffx_api.h   | 217 ++++++++++++
+ .../include/api/include/ffx_api_loader.h      |   8 +
+ .../include/api/include/ffx_api_types.h       | 257 +++++++++++++++
+ .../include/api/include/vk/ffx_api_vk.h       | 308 ++++++++++++++++++
+ .../include/upscalers/include/ffx_upscale.h   | 230 +++++++++++++
+ src/graphics/host_gpu/renderer/dlss.h         |   3 +
+ src/graphics/host_gpu/renderer/fsr.cpp        |   9 +-
+ src/graphics/host_gpu/renderer/fsr.inc        | 173 ++++++++--
+ .../host_gpu/renderer/fsrLinuxPolicy.h        | 206 ++++++++++++
+ .../presentation/window/vulkanWindow.cpp      |  68 ++++
+ tests/LinuxFsrPolicyTests.cpp                 | 120 +++++++
  12 files changed, 1586 insertions(+), 27 deletions(-)
  create mode 100644 src/fsr_linux/include/api/include/ffx_api.h
  create mode 100644 src/fsr_linux/include/api/include/ffx_api_loader.h
@@ -26,10 +27,10 @@ Subject: [PATCH] linux: enable FSR 3.1/4.1.2 upscaling via dlopen and safe
  create mode 100644 tests/LinuxFsrPolicyTests.cpp
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 6b431be..e10682c 100644
+index 8a0315d0..336cfc84 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -2685,6 +2685,13 @@ if(KYTY_FFX_SDK_DIR)
+@@ -2828,6 +2828,13 @@ if(KYTY_FFX_SDK_DIR)
  	target_compile_definitions(kyty_emulator PRIVATE KYTY_FFX=1)
  	target_include_directories(kyty_emulator PRIVATE "${KYTY_FFX_SDK_DIR}/api/include" "${KYTY_FFX_SDK_DIR}/upscalers/include"
  	                           "${KYTY_FFX_SDK_DIR}/framegeneration/include")
@@ -43,7 +44,7 @@ index 6b431be..e10682c 100644
  endif()
  # AstroHybrid: DLSS Frame Generation through Streamline (renderer/frameGen.cpp), headers only;
  # sl.interposer.dll is loaded at run time. Empty: not built in.
-@@ -2771,6 +2778,13 @@ if(BUILD_TESTING)
+@@ -2922,6 +2929,13 @@ if(BUILD_TESTING)
    add_dependencies(kyty_tests upscaler_paths_tests)
  endif()
  
@@ -59,7 +60,7 @@ index 6b431be..e10682c 100644
  if(BUILD_TESTING)
 diff --git a/src/fsr_linux/include/api/include/ffx_api.h b/src/fsr_linux/include/api/include/ffx_api.h
 new file mode 100644
-index 0000000..17b0db6
+index 00000000..17b0db62
 --- /dev/null
 +++ b/src/fsr_linux/include/api/include/ffx_api.h
 @@ -0,0 +1,217 @@
@@ -282,7 +283,7 @@ index 0000000..17b0db6
 +#endif  // #if defined(__cplusplus)
 diff --git a/src/fsr_linux/include/api/include/ffx_api_loader.h b/src/fsr_linux/include/api/include/ffx_api_loader.h
 new file mode 100644
-index 0000000..c5610d5
+index 00000000..c5610d53
 --- /dev/null
 +++ b/src/fsr_linux/include/api/include/ffx_api_loader.h
 @@ -0,0 +1,8 @@
@@ -296,7 +297,7 @@ index 0000000..c5610d5
 +#endif
 diff --git a/src/fsr_linux/include/api/include/ffx_api_types.h b/src/fsr_linux/include/api/include/ffx_api_types.h
 new file mode 100644
-index 0000000..380c4c0
+index 00000000..380c4c0a
 --- /dev/null
 +++ b/src/fsr_linux/include/api/include/ffx_api_types.h
 @@ -0,0 +1,257 @@
@@ -559,7 +560,7 @@ index 0000000..380c4c0
 +} FfxApiFloatBounds;
 diff --git a/src/fsr_linux/include/api/include/vk/ffx_api_vk.h b/src/fsr_linux/include/api/include/vk/ffx_api_vk.h
 new file mode 100644
-index 0000000..1bbe1d9
+index 00000000..1bbe1d9e
 --- /dev/null
 +++ b/src/fsr_linux/include/api/include/vk/ffx_api_vk.h
 @@ -0,0 +1,308 @@
@@ -873,7 +874,7 @@ index 0000000..1bbe1d9
 +#endif
 diff --git a/src/fsr_linux/include/upscalers/include/ffx_upscale.h b/src/fsr_linux/include/upscalers/include/ffx_upscale.h
 new file mode 100644
-index 0000000..9d4a3e5
+index 00000000..9d4a3e5f
 --- /dev/null
 +++ b/src/fsr_linux/include/upscalers/include/ffx_upscale.h
 @@ -0,0 +1,230 @@
@@ -1108,10 +1109,10 @@ index 0000000..9d4a3e5
 +}
 +#endif
 diff --git a/src/graphics/host_gpu/renderer/dlss.h b/src/graphics/host_gpu/renderer/dlss.h
-index ec708e2..561a17f 100644
+index c421db50..6b81f934 100644
 --- a/src/graphics/host_gpu/renderer/dlss.h
 +++ b/src/graphics/host_gpu/renderer/dlss.h
-@@ -59,6 +59,9 @@ void ReleaseCachedViews(VkDevice device);
+@@ -62,6 +62,9 @@ void ReleaseCachedViews(VkDevice device);
  namespace Libs::Graphics::Fsr {
  
  [[nodiscard]] bool Requested();
@@ -1122,10 +1123,10 @@ index ec708e2..561a17f 100644
  } // namespace Libs::Graphics::Fsr
  
 diff --git a/src/graphics/host_gpu/renderer/fsr.cpp b/src/graphics/host_gpu/renderer/fsr.cpp
-index acacbb9..94b9eaf 100644
+index 371862ca..3cb26388 100644
 --- a/src/graphics/host_gpu/renderer/fsr.cpp
 +++ b/src/graphics/host_gpu/renderer/fsr.cpp
-@@ -29,7 +29,7 @@
+@@ -31,7 +31,7 @@
  #include <windows.h>
  #endif
  
@@ -1134,7 +1135,7 @@ index acacbb9..94b9eaf 100644
  // AMD FSR SDK 2.4 (KYTY_FFX_SDK_DIR: api/include and framegeneration/include).
  #include <ffx_api.h>
  #include <ffx_api_types.h>
-@@ -55,14 +55,19 @@ bool FrameGenRequested() {
+@@ -57,14 +57,19 @@ bool FrameGenRequested() {
  	return requested;
  }
  
@@ -1156,7 +1157,7 @@ index acacbb9..94b9eaf 100644
  }
  bool FrameGenActive() {
 diff --git a/src/graphics/host_gpu/renderer/fsr.inc b/src/graphics/host_gpu/renderer/fsr.inc
-index fbee33a..b28eac4 100644
+index 78091fe4..01590b44 100644
 --- a/src/graphics/host_gpu/renderer/fsr.inc
 +++ b/src/graphics/host_gpu/renderer/fsr.inc
 @@ -7,6 +7,48 @@
@@ -1224,9 +1225,9 @@ index fbee33a..b28eac4 100644
  } // namespace Fsr
  
  namespace {
-@@ -42,8 +93,20 @@ struct FsrState {
- 	int                      quality    = 0;      // 0 quality .. 3 native (only for the report)
+@@ -43,8 +94,20 @@ struct FsrState {
  	float                    sharpness  = 0.0f;
+ 	bool                     skip_1to1  = false;
  #if KYTY_FFX
 +#if defined(_WIN32)
  	HMODULE                  module     = nullptr;
@@ -1245,7 +1246,7 @@ index fbee33a..b28eac4 100644
  	std::array<FsrSlot, 4>   slots {};
  	uint64_t                 use_counter = 0;
  	uint64_t                 contexts_created = 0;
-@@ -129,6 +192,7 @@ void FfxMessage(uint32_t type, const wchar_t* message) {
+@@ -132,6 +195,7 @@ void FfxMessage(uint32_t type, const wchar_t* message) {
  
  // The versions the runtime offers for this device, newest first, filtered by ASTROHYBRID_FSR_VERSION.
  bool FsrLoad(FsrState& s, GraphicContext& graphics) {
@@ -1253,7 +1254,7 @@ index fbee33a..b28eac4 100644
  	// ASTROHYBRID_FSR_PATH: folder holding amd_fidelityfx_loader_vk.dll (default: this module's folder).
  	const std::wstring module_dir =
  	    UpscalerPaths::ModuleDirectoryW(reinterpret_cast<const void*>(&Fsr::Requested));
-@@ -148,6 +212,50 @@ bool FsrLoad(FsrState& s, GraphicContext& graphics) {
+@@ -151,6 +215,50 @@ bool FsrLoad(FsrState& s, GraphicContext& graphics) {
  		std::fflush(stdout);
  		return false;
  	}
@@ -1304,7 +1305,7 @@ index fbee33a..b28eac4 100644
  	s.device_context.vkDevice         = static_cast<VkDevice>(graphics.device);
  	s.device_context.vkPhysicalDevice = static_cast<VkPhysicalDevice>(graphics.physical_device);
  	s.device_context.vkDeviceProcAddr = VULKAN_HPP_DEFAULT_DISPATCHER.vkGetDeviceProcAddr;
-@@ -158,33 +266,46 @@ bool FsrLoad(FsrState& s, GraphicContext& graphics) {
+@@ -161,33 +269,46 @@ bool FsrLoad(FsrState& s, GraphicContext& graphics) {
  	query.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
  	query.device         = &s.device_context;
  	query.outputCount    = &count;
@@ -1323,8 +1324,7 @@ index fbee33a..b28eac4 100644
 -		const std::string name = names[i] != nullptr ? names[i] : "?";
 -		offered += (i == 0 ? "" : ", ") + name;
 -		// "auto": every version; "4" / "3" / "2": that major version and older ones as fallbacks.
--		const int major = name.empty() ? 0 : name[0] - '0';
--		if (s.wanted != "auto" && major > std::atoi(s.wanted.c_str())) {
+-		if (!FsrPolicy::VersionAllowed(s.wanted, name)) {
 -			continue;
 +	if (s.api.Query != nullptr && s.api.Query(nullptr, &query.header) == FFX_API_RETURN_OK && count > 0) {
 +		std::vector<uint64_t>    ids(count);
@@ -1337,8 +1337,7 @@ index fbee33a..b28eac4 100644
 +			const std::string name = names[i] != nullptr ? names[i] : "?";
 +			offered += (i == 0 ? "" : ", ") + name;
 +			// "auto": every version; "4" / "3" / "2": that major version and older ones as fallbacks.
-+			const int major = name.empty() ? 0 : name[0] - '0';
-+			if (s.wanted != "auto" && major > std::atoi(s.wanted.c_str())) {
++			if (!FsrPolicy::VersionAllowed(s.wanted, name)) {
 +				continue;
 +			}
 +			s.version_ids.push_back(ids[i]);
@@ -1346,15 +1345,17 @@ index fbee33a..b28eac4 100644
  		}
 -		s.version_ids.push_back(ids[i]);
 -		s.version_names.push_back(name);
-+		std::printf("FSR: runtime loaded, upscaler versions %s; trying %s first (ASTROHYBRID_FSR_VERSION=%s)\n",
-+		            offered.c_str(), s.version_names.empty() ? "none" : s.version_names[0].c_str(),
-+		            s.wanted.c_str());
++		std::printf(
++		    "FSR: runtime loaded, upscaler versions %s; trying %s first (ASTROHYBRID_FSR_VERSION=%s, sharpness=%.2f, skip_1to1=%d)\n",
++		    offered.c_str(), s.version_names.empty() ? "none" : s.version_names[0].c_str(), s.wanted.c_str(),
++		    static_cast<double>(s.sharpness), s.skip_1to1 ? 1 : 0);
 +		std::fflush(stdout);
 +		return !s.version_ids.empty();
  	}
--	std::printf("FSR: runtime loaded, upscaler versions %s; trying %s first (ASTROHYBRID_FSR_VERSION=%s)\n",
--	            offered.c_str(), s.version_names.empty() ? "none" : s.version_names[0].c_str(),
--	            s.wanted.c_str());
+-	std::printf(
+-	    "FSR: runtime loaded, upscaler versions %s; trying %s first (ASTROHYBRID_FSR_VERSION=%s, sharpness=%.2f, skip_1to1=%d)\n",
+-	    offered.c_str(), s.version_names.empty() ? "none" : s.version_names[0].c_str(), s.wanted.c_str(),
+-	    static_cast<double>(s.sharpness), s.skip_1to1 ? 1 : 0);
 +#if !defined(_WIN32)
 +	// External Linux providers (such as fsr4-vk) may not expose FFX_API_QUERY_DESC_TYPE_GET_VERSIONS.
 +	// Allow a single direct context-creation attempt without an explicit version override.
@@ -1375,7 +1376,7 @@ index fbee33a..b28eac4 100644
  }
  
  FfxApiResource FsrResource(const Image& image, bool depth, uint32_t state) {
-@@ -335,7 +456,9 @@ bool RenderExecutor::TryFsrUpscale(CommandBuffer& buffer, PreparedBindings& pixe
+@@ -343,7 +464,9 @@ bool RenderExecutor::TryFsrUpscale(CommandBuffer& buffer, PreparedBindings& pixe
  			ffxOverrideVersion version {};
  			version.header.type  = FFX_API_DESC_TYPE_OVERRIDE_VERSION;
  			version.versionId    = s.version_ids[s.version_index];
@@ -1388,7 +1389,7 @@ index fbee33a..b28eac4 100644
  			create.header.pNext = &backend.header;
 diff --git a/src/graphics/host_gpu/renderer/fsrLinuxPolicy.h b/src/graphics/host_gpu/renderer/fsrLinuxPolicy.h
 new file mode 100644
-index 0000000..b5f112b
+index 00000000..b5f112be
 --- /dev/null
 +++ b/src/graphics/host_gpu/renderer/fsrLinuxPolicy.h
 @@ -0,0 +1,206 @@
@@ -1599,10 +1600,10 @@ index 0000000..b5f112b
 +
 +#endif // EMULATOR_SRC_GRAPHICS_HOST_GPU_RENDERER_FSRLINUXPOLICY_H_
 diff --git a/src/graphics/presentation/window/vulkanWindow.cpp b/src/graphics/presentation/window/vulkanWindow.cpp
-index 9950c9f..4787f40 100644
+index 7356f81d..3e04027a 100644
 --- a/src/graphics/presentation/window/vulkanWindow.cpp
 +++ b/src/graphics/presentation/window/vulkanWindow.cpp
-@@ -1625,6 +1625,58 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics,
+@@ -1639,6 +1639,58 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics,
  		                    reinterpret_cast<VkDeviceCreateInfo&>(create_info),
  		                    reinterpret_cast<VkPhysicalDeviceFeatures&>(device_features));
  	}
@@ -1661,7 +1662,7 @@ index 9950c9f..4787f40 100644
  
  	vk::Device device = nullptr;
  
-@@ -2398,6 +2450,22 @@ void WindowContext::CreateVulkan() {
+@@ -2420,6 +2472,22 @@ void WindowContext::CreateVulkan() {
  				std::printf("XeSS: device extension %s unavailable\n", name);
  			}
  		}
@@ -1686,7 +1687,7 @@ index 9950c9f..4787f40 100644
  		        HasExtension(available_extensions, VK_NV_LOW_LATENCY_2_EXTENSION_NAME),
 diff --git a/tests/LinuxFsrPolicyTests.cpp b/tests/LinuxFsrPolicyTests.cpp
 new file mode 100644
-index 0000000..5e1933d
+index 00000000..5e1933da
 --- /dev/null
 +++ b/tests/LinuxFsrPolicyTests.cpp
 @@ -0,0 +1,120 @@
@@ -1810,6 +1811,3 @@ index 0000000..5e1933d
 +	            Libs::Graphics::FsrLinuxPolicy::kRuntimeCapabilityMarker);
 +	return 0;
 +}
--- 
-2.56.1.windows.2
-
