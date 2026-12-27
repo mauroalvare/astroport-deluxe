@@ -1,4 +1,4 @@
-From 4ee8691241fa17e6ce4953356745cef9255862fb Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Majed-allababedi <60163390+Majed-allababedi@users.noreply.github.com>
 Date: Tue, 15 Dec 2026 07:40:41 +0300
 Subject: [PATCH] fix(libSceFont): shape Arabic with bundled ICU and
@@ -22,22 +22,25 @@ Backport the ICU common build and Arabic layout from boykopovar/AnyPS5#30565 to 
  create mode 100644 cmake/IcuNormalizationData.cpp.in
 
 diff --git a/.gitmodules b/.gitmodules
-index 58a6741349..3ff1903b6c 100644
+index 58a67413495..3ff1903b6c4 100644
 --- a/.gitmodules
 +++ b/.gitmodules
-@@ -72,0 +73,3 @@
+@@ -70,3 +70,6 @@
+ [submodule "3rdparty/ps5pkg"]
+ 	path = 3rdparty/ps5pkg
+ 	url = https://github.com/danzig666/far-ps5pkg.git
 +[submodule "3rdparty/icu"]
 +	path = 3rdparty/icu
 +	url = https://github.com/unicode-org/icu.git
 diff --git a/3rdparty/icu b/3rdparty/icu
 new file mode 160000
-index 0000000000..049e0d6a42
+index 00000000000..049e0d6a420
 --- /dev/null
 +++ b/3rdparty/icu
 @@ -0,0 +1 @@
 +Subproject commit 049e0d6a420629ac7db77256987d083a563287b5
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 9860b0be02..aad348d963 100644
+index 9860b0be028..aad348d963d 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -496,5 +496,6 @@ endif()
@@ -49,7 +52,7 @@ index 9860b0be02..aad348d963 100644
  add_subdirectory(core/relinker)
 diff --git a/cmake/Icu.cmake b/cmake/Icu.cmake
 new file mode 100644
-index 0000000000..96b781af59
+index 00000000000..96b781af596
 --- /dev/null
 +++ b/cmake/Icu.cmake
 @@ -0,0 +1,210 @@
@@ -265,7 +268,7 @@ index 0000000000..96b781af59
 +endif()
 diff --git a/cmake/IcuNormalizationData.cpp.in b/cmake/IcuNormalizationData.cpp.in
 new file mode 100644
-index 0000000000..7594e23cbc
+index 00000000000..7594e23cbcb
 --- /dev/null
 +++ b/cmake/IcuNormalizationData.cpp.in
 @@ -0,0 +1,40 @@
@@ -310,10 +313,10 @@ index 0000000000..7594e23cbc
 +    }
 +};
 diff --git a/core/libs/prx/libSceFont/FontLibrary.cmake b/core/libs/prx/libSceFont/FontLibrary.cmake
-index 0ae75346fe..db8a32def5 100644
+index 1ff08091941..7def07de5d3 100644
 --- a/core/libs/prx/libSceFont/FontLibrary.cmake
 +++ b/core/libs/prx/libSceFont/FontLibrary.cmake
-@@ -15,7 +15,7 @@ function(add_sce_font_library target)
+@@ -16,7 +16,7 @@ function(add_sce_font_library target)
              ${fontDir}/src/WritingLine.cpp
      )
      target_include_directories(${target} PRIVATE ${LIBS_INCLUDE_DIR})
@@ -323,7 +326,7 @@ index 0ae75346fe..db8a32def5 100644
              CXX_EXTENSIONS OFF
              CXX_VISIBILITY_PRESET hidden
 diff --git a/core/libs/prx/libSceFont/src/Text.cpp b/core/libs/prx/libSceFont/src/Text.cpp
-index cb3244f518..190ec99d48 100644
+index 644b530d3ab..d082a05c795 100644
 --- a/core/libs/prx/libSceFont/src/Text.cpp
 +++ b/core/libs/prx/libSceFont/src/Text.cpp
 @@ -5,10 +5,17 @@
@@ -336,18 +339,18 @@ index cb3244f518..190ec99d48 100644
  #include <new>
  #include <stdexcept>
  #include <vector>
-
+ 
 +#include <unicode/ubidi.h>
 +#include <unicode/uchar.h>
 +#include <unicode/ushape.h>
 +
  #include "prx/libSceFont/include/FontInternal.hpp"
-
+ 
  namespace {
 @@ -30,6 +37,15 @@ constexpr std::int32_t WRITING_MASK_NONE = 0;
  constexpr std::int32_t WRITING_MASK_FORMAT_CHARACTERS = 1;
  constexpr std::uint64_t CHARACTER_FLAG_FORMAT = 1ull << 42;
-
+ 
 +struct alignas(FontTextCharacter) RenderRange {
 +    FontTextCharacter* first;
 +    const FontTextCharacter* last;
@@ -368,7 +371,7 @@ index cb3244f518..190ec99d48 100644
 +    RenderRange* ranges = nullptr;
 +    std::mutex rangesMutex;
  };
-
+ 
  struct FontWritingData {
      std::uint16_t magic = FONT_WRITING_MAGIC;
 -    std::uint16_t reserved0 = 0;
@@ -387,7 +390,7 @@ index cb3244f518..190ec99d48 100644
 @@ -126,6 +146,69 @@ FontTextCharacter* TextCharacters(FontStringData* data) {
      return data && data->textCount != 0 ? data->characters : nullptr;
  }
-
+ 
 +FontTextCharacter* AllocateView(FontStringData& data, FontTextCharacter* first, const FontTextCharacter* last) {
 +    const auto size = sizeof(RenderRange) + (last - first + 1) * sizeof(FontTextCharacter);
 +    const auto& memory = *data.memory;
@@ -455,7 +458,7 @@ index cb3244f518..190ec99d48 100644
      if ((code >= 0x0660u && code <= 0x0669u) || (code >= 0x06F0u && code <= 0x06F9u)) return false;
      return (code >= 0x0590u && code <= 0x08FFu) || (code >= 0xFB1Du && code <= 0xFDFFu) || (code >= 0xFE70u && code <= 0xFEFFu) ||
 @@ -173,8 +256,10 @@ void FillWritingMetricsFromGlyph(FontWritingData& writing, const FontGlyphMetric
-
+ 
  bool PopulateWritingStep(FontWritingData& writing, std::size_t index) {
      const FontStringData* data = GetStringData(writing.string);
 -    if (!data || index >= data->textCount) return false;
@@ -467,7 +470,7 @@ index cb3244f518..190ec99d48 100644
      const FontHandle font = character.font ? character.font : writing.defaultFont;
      writing.step.x = writing.penX;
      writing.step.y = writing.penY;
-@@ -336,12 +421,17 @@ int APS5_VABI sceFontCreateString(const FontMemory* fontMemory, FontTextSource*
+@@ -343,12 +428,17 @@ int APS5_VABI sceFontCreateString(const FontMemory* fontMemory, FontTextSource*
          break;
      }
      if (state == PARSER_RESULT_FONT_CODE) state = SCE_FONT_ERROR_INVALID_TEXT_SOURCE;
@@ -485,7 +488,7 @@ index cb3244f518..190ec99d48 100644
          fontMemory->iface->dealloc(fontMemory->mspace_handle, raw);
          return state;
      }
-@@ -350,6 +440,13 @@ int APS5_VABI sceFontCreateString(const FontMemory* fontMemory, FontTextSource*
+@@ -357,6 +447,13 @@ int APS5_VABI sceFontCreateString(const FontMemory* fontMemory, FontTextSource*
      LinkCharacters(data->characters, characters.size());
      data->textCount = static_cast<std::uint32_t>(characters.size());
      data->renderCount = data->textCount;
@@ -499,7 +502,7 @@ index cb3244f518..190ec99d48 100644
      *pFontString = reinterpret_cast<FontString>(data);
      return SCE_FONT_OK;
  }
-@@ -364,6 +461,8 @@ int APS5_VABI sceFontDestroyString(FontString* pFontString) {
+@@ -371,6 +468,8 @@ int APS5_VABI sceFontDestroyString(FontString* pFontString) {
      const FontMemory* memory = data->memory;
      data->magic = 0;
      if (data->characters) memory->iface->dealloc(memory->mspace_handle, data->characters);
@@ -508,7 +511,7 @@ index cb3244f518..190ec99d48 100644
      memory->iface->dealloc(memory->mspace_handle, data);
      *pFontString = nullptr;
      return SCE_FONT_OK;
-@@ -412,6 +511,34 @@ const FontTextCharacter* APS5_VABI sceFontStringRefersRenderCharacters(FontStrin
+@@ -419,6 +518,34 @@ const FontTextCharacter* APS5_VABI sceFontStringRefersRenderCharacters(FontStrin
          *characterCount = 0;
          return nullptr;
      }
@@ -543,7 +546,7 @@ index cb3244f518..190ec99d48 100644
      FontTextCharacter* probe = startCharacter;
      if (startCharacter->clusterKind > 1) {
          do {
-@@ -628,12 +755,28 @@ int APS5_VABI sceFontWritingInit(FontWriting* fontWriting, FontString fontString
+@@ -635,12 +762,28 @@ int APS5_VABI sceFontWritingInit(FontWriting* fontWriting, FontString fontString
      writing->string = fontString;
      writing->defaultFont = data->defaultFont;
      writing->writingForm = data->writingForm;
@@ -575,7 +578,7 @@ index cb3244f518..190ec99d48 100644
      writing->currentIndex = writing->nextIndex;
      writing->hasCurrentStep = false;
      if (!PopulateWritingStep(*writing, writing->nextIndex)) {
-@@ -686,12 +829,14 @@ FontTextCharacter* APS5_VABI sceFontWritingRefersRenderStepCharacter(FontWriting
+@@ -693,12 +836,14 @@ FontTextCharacter* APS5_VABI sceFontWritingRefersRenderStepCharacter(FontWriting
      letterStep.advanceX = writing->step.advanceX;
      letterStep.advanceY = writing->step.advanceY;
      letterStep.Components.textsCount = 1;
@@ -590,10 +593,10 @@ index cb3244f518..190ec99d48 100644
 -    return &data->characters[writing->currentIndex];
 +    return source;
  }
-
+ 
  int APS5_VABI sceFontWritingSetMaskInvisible(FontWriting* fontWriting, std::int32_t mask) {
 diff --git a/core/libs/prx/libSceFont/src/WritingLine.cpp b/core/libs/prx/libSceFont/src/WritingLine.cpp
-index 95771489a0..060eb639d8 100644
+index 95771489a0b..060eb639d8e 100644
 --- a/core/libs/prx/libSceFont/src/WritingLine.cpp
 +++ b/core/libs/prx/libSceFont/src/WritingLine.cpp
 @@ -15,6 +15,7 @@ namespace {
@@ -607,7 +610,7 @@ index 95771489a0..060eb639d8 100644
 @@ -82,6 +83,11 @@ bool IsRightToLeft(const WritingLine& line) {
      return line.form == WRITING_FORM_HORIZONTAL_RTL;
  }
-
+ 
 +// Resolved runs are already in visual order, advancing toward positive X.
 +bool TraverseBackwards(const WritingLine& line) {
 +    return IsRightToLeft(line) && (!line.first || !(line.first->attribute & WRITING_LEVEL_MASK));
@@ -618,17 +621,17 @@ index 95771489a0..060eb639d8 100644
  }
 @@ -95,11 +101,11 @@ bool IsSpaced(const WritingOrder& before, const WritingOrder& after) {
  }
-
+ 
  float HeadSpace(const WritingLine& line, const WritingOrder& order) {
 -    return IsRightToLeft(line) ? order.metrics.advanceX - order.metrics.Extent.left : order.metrics.Extent.left;
 +    return TraverseBackwards(line) ? order.metrics.advanceX - order.metrics.Extent.left : order.metrics.Extent.left;
  }
-
+ 
  float TailSpace(const WritingLine& line, const WritingOrder& order) {
 -    return IsRightToLeft(line) ? order.metrics.Extent.right : order.metrics.advanceX - order.metrics.Extent.right;
 +    return TraverseBackwards(line) ? order.metrics.Extent.right : order.metrics.advanceX - order.metrics.Extent.right;
  }
-
+ 
  void ResetOrders(WritingLine& line) {
 @@ -328,7 +334,7 @@ const FontWritingLineStep* APS5_VABI sceFontWritingLineRefersRenderStep(void* wr
          line->step.Metrics = {};
@@ -674,7 +677,7 @@ index 95771489a0..060eb639d8 100644
              *tailSpace = trailing ? trailing->metrics.advanceX - trailing->metrics.Extent.left : 0.0f;
          } else {
 diff --git a/core/libs/tests/GuestFont.cpp b/core/libs/tests/GuestFont.cpp
-index 902c864087..42d41522f3 100644
+index 902c864087b..42d41522f32 100644
 --- a/core/libs/tests/GuestFont.cpp
 +++ b/core/libs/tests/GuestFont.cpp
 @@ -4,6 +4,8 @@
@@ -716,7 +719,7 @@ index 902c864087..42d41522f3 100644
 @@ -364,6 +386,134 @@ static void CheckTextCodes(const FontMemory* memory, FontHandle font) {
          Require(sceFontDestroyString(&codeString) == SCE_FONT_OK);
      }
-
+ 
 +    // Horizontal advances are positive: expect presentation forms in visual order.
 +    const auto checkArabic = [&](const std::uint32_t* input, const std::uint32_t* expected,
 +                                 const unsigned* logical, std::uint32_t length, int form) {
@@ -849,13 +852,13 @@ index 902c864087..42d41522f3 100644
      std::memset(&codes, 0xa5, sizeof(codes));
      Require(sceFontCharactersRefersTextCodes(characters, nullptr, &codes) == &codes);
 diff --git a/core/libs/tests/GuestFontWritingLine.cpp b/core/libs/tests/GuestFontWritingLine.cpp
-index 0f41bb2066..fa307a6ea1 100644
+index 0f41bb20666..fa307a6ea13 100644
 --- a/core/libs/tests/GuestFontWritingLine.cpp
 +++ b/core/libs/tests/GuestFontWritingLine.cpp
 @@ -251,6 +251,24 @@ int main() {
      Require(sceFontWritingLineGetRenderMetrics(rtl, nullptr) == SCE_FONT_ERROR_INVALID_PARAMETER);
      Require(sceFontWritingLineClear(nullptr) == SCE_FONT_ERROR_INVALID_PARAMETER);
-
+ 
 +    // Resolving an odd embedding level must not change the RTL bounds of one word.
 +    Require(sceFontWritingLineClear(rtl) == SCE_FONT_OK);
 +    Require(sceFontWritingLineWritesOrder(rtl, Attribute(1), &runA, &a) == SCE_FONT_OK);
