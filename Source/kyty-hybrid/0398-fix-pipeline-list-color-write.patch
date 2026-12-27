@@ -1,4 +1,4 @@
-From 8aa5d8efe0434495bd1c1f91166a5078dad153d9 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: AstroHybrid-contributors <noreply@localhost>
 Date: Tue, 15 Dec 2026 20:55:10 +0100
 Subject: [PATCH] fix(pipeline): match portable color writes to the active
@@ -17,10 +17,10 @@ Extend the snapshot and list replay tests for both directions, including depth-o
  6 files changed, 128 insertions(+), 49 deletions(-)
 
 diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-index a70da498..75cf866a 100644
+index d1313c30..b91393dd 100644
 --- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 +++ b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-@@ -5299,8 +5299,10 @@ struct PipelineCache::JournalReplay {
+@@ -5568,8 +5568,10 @@ struct PipelineCache::JournalReplay {
  		}
  		const auto layouts = AcquirePipelineLayout(cache.m_graphics, bindings, vk::ShaderStageFlags(signature[2]),
  		                                           signature[3]);
