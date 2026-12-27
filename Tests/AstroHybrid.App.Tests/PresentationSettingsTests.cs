@@ -21,6 +21,9 @@ namespace AstroHybrid.App.Tests
             Assert.DoesNotContain("ASTROHYBRID_NATIVE_ULTRAWIDE", env.Keys);
             Assert.DoesNotContain(PresentationOptions.SideFillVariable, env.Keys);
             Assert.Equal("default", env["ASTROHYBRID_DLSS_PRESET"]);
+            Assert.Equal("auto", env["ASTROHYBRID_FSR_VERSION"]);
+            Assert.Equal("0.00", env["ASTROHYBRID_FSR_SHARPNESS"]);
+            Assert.Equal("0", env["ASTROHYBRID_FSR_SKIP_1TO1"]);
             Assert.Equal("0", env["ASTROHYBRID_UPSCALER_VIEW_CACHE"]);
             Assert.Equal("0", env["ASTROHYBRID_DLSSG_DISPLAY_FIT"]);
             Assert.Equal("0", env["ASTROHYBRID_DLSSG_DISPLAY_CAP"]);
@@ -38,6 +41,31 @@ namespace AstroHybrid.App.Tests
             Assert.Equal(noTearing, note.Contains("(no tearing)"));
             Assert.Equal(!noTearing, note.Contains("can tear"));
             Assert.Equal(dlssFrameGen, note.Contains("at or below your screen's refresh rate"));
+        }
+
+        [Theory]
+        [InlineData(2, 2, 35, true, "3", "0.35", "1")]
+        [InlineData(2, 1, 100, false, "4", "1.00", "0")]
+        [InlineData(2, 99, 250, true, "auto", "1.00", "1")]
+        [InlineData(2, -5, -10, false, "auto", "0.00", "0")]
+        [InlineData(0, 2, 50, true, "auto", "0.00", "0")]
+        [InlineData(1, 3, 75, true, "auto", "0.00", "0")]
+        public void SavedFsrOptionsEmitAuthoritativelyWithClampingAndResetWhenFsrInactive(
+            int upscale, int fsrVersion, int sharpnessPercent, bool skip1To1,
+            string expectedVersion, string expectedSharpness, string expectedSkip)
+        {
+            var settings = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(new AppSettings
+            {
+                Upscale = upscale,
+                FsrVersion = fsrVersion,
+                FsrSharpnessPercent = sharpnessPercent,
+                FsrSkip1To1 = skip1To1
+            }))!;
+            settings.Sanitize();
+            var env = new LauncherService(root).BuildEnvironmentVariables(settings, null, "AMD");
+            Assert.Equal(expectedVersion, env["ASTROHYBRID_FSR_VERSION"]);
+            Assert.Equal(expectedSharpness, env["ASTROHYBRID_FSR_SHARPNESS"]);
+            Assert.Equal(expectedSkip, env["ASTROHYBRID_FSR_SKIP_1TO1"]);
         }
 
         [Theory]
