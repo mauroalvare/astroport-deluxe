@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import io
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -154,6 +155,7 @@ class ReplayTest(unittest.TestCase):
             self.run_route("dashing-dillo-wedge-01")
         self.assertFalse(self.pad.exists())
 
+    @unittest.skipIf(os.name == "nt", "Windows does not let a test replace a log that is open")
     def test_log_replacement_during_manual_setup_refused(self):
         def replace_log(_):
             self.log.rename(self.run_dir / "moved.log")
@@ -234,6 +236,7 @@ class ReplayTest(unittest.TestCase):
                 self.log.unlink()
                 self.assertEqual(self.writes, [])
 
+    @unittest.skipIf(os.name == "nt", "Windows does not let a test replace a log that is open")
     def test_tower_refuses_replaced_or_truncated_log_while_waiting(self):
         for action in (lambda: self.log.write_bytes(b""),
                        lambda: (self.log.rename(self.run_dir / "moved.log"), self.log.touch())):
