@@ -116,7 +116,7 @@ if ($LASTEXITCODE -ne 0) { throw 'native cheat tests failed' }
 Write-Host '==> No temporary diagnostics'
 $diagnosticFiles = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'Source\hybrid\cheats') -File) +
     @(Get-Item -LiteralPath (Join-Path $RepoRoot 'Source\kyty-hybrid\0101-feat-hybrid-gameplay-cheats-and-f10-menu.patch'),
-        (Join-Path $RepoRoot 'Source\kyty-hybrid\0141-timer-and-one-hit-kill-cheats.patch'),
+        (Join-Path $RepoRoot 'Source\kyty-hybrid\0401-timer-and-one-hit-kill-cheats.patch'),
         (Join-Path $RepoRoot 'AstroHybrid.App\Services\LauncherService.cs'),
         (Join-Path $RepoRoot 'Docs\CHEATS.md'))
 foreach ($file in $diagnosticFiles) {

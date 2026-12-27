@@ -403,7 +403,7 @@ The AMD executables were produced by the relinker's AMD mode and only read, neve
 
 The menu and runtime ship in `Source/kyty-hybrid`
 (`0101-feat-hybrid-gameplay-cheats-and-f10-menu.patch`, with the additional Runtime/8
-changes in `0134-additional-gameplay-cheats.patch`), so every build that applies the
+changes in `0134-additional-gameplay-cheats.patch` and the later ones in 0399 to 0401), so every build that applies the
 series (see `Source/README.md` and `Tools/linux/prepare-kyty.sh`) includes them. The patch
 adds `src/hybrid/cheats/` to the renderer and binds the `sceAgcDriverSubmitDcb`/`SubmitAcb`
 wrappers; no other build step is needed. The renderer links `kyty_gpu.dll` only when the
