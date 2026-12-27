@@ -936,6 +936,13 @@ namespace AstroHybrid.App.Services
                     env["ASTROHYBRID_EXE"] = nativeVariant;
                 }
             }
+
+            // Modded graphics dropdowns: bring the executable that is about to start to the chosen state.
+            {
+                var target = env.TryGetValue("ASTROHYBRID_EXE", out string exeName) ? exeName : "AstroBot.exe";
+                AppendDebugLog(ModdedGraphics.Apply(Path.Combine(runHybrid, target), settings.ModdedGraphics));
+            }
+
             // FPS limit
             var fpsValues = new[] { "30", "35", "45", "50", "55", "60", "unlimited" };
             if (settings.Fps >= 0 && settings.Fps < fpsValues.Length)

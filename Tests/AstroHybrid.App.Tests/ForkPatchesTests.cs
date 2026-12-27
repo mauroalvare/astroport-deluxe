@@ -203,11 +203,12 @@ namespace AstroHybrid.App.Tests
             Assert.True(data.Fixes.Permanent);
             foreach (var mod in data.Mods)
             {
-                foreach (var c in mod.On)
+                if (mod.Id == "gfx") Assert.Equal(mod.On.Count, mod.Off.Count);
+                foreach (var c in mod.On.Concat(mod.Off))
                 {
                     if (c.Anchor != null) Assert.True(data.Anchors.ContainsKey(c.Anchor), $"{mod.Name}: unknown anchor {c.Anchor}");
                     else Assert.True(c.SectionOffset + (uint)c.Bytes.Length <= data.SectionSize, $"{mod.Name}: chunk past the patch section");
-                    if (c.Anchor != null) Assert.True(c.Expect != null, $"{mod.Name}: game chunk without expected bytes");
+                    if (c.Anchor != null && mod.On.Contains(c)) Assert.True(c.Expect != null, $"{mod.Name}: game chunk without expected bytes");
                     foreach (var (field, end, target) in c.Fixups)
                     {
                         Assert.True(field >= 0 && field + 4 <= end && end <= c.Bytes.Length, $"{mod.Name}: bad fixup");
@@ -254,7 +255,7 @@ namespace AstroHybrid.App.Tests
         public void AGameWithoutAnOptionalAnchorKeepsTheOtherFixes()
         {
             var data = ForkPatches.Load();
-            var optionals = data.Anchors.Values.Where(a => a.Optional).ToList();
+            var optionals = data.Anchors.Values.Where(a => a.Optional && a.Id[0] != 'a').ToList();   // a: the graphics options
             Assert.Equal(12, optionals.Count);  // jumps above 85 FPS, the ball's eight pushes, landing on thin floors, the prize box's two
             foreach (var optional in optionals)
             {
@@ -269,6 +270,18 @@ namespace AstroHybrid.App.Tests
                 Assert.Equal(game.Exe.Skip((int)at).Take(optional.Pattern.Length), patched!.Skip((int)at).Take(optional.Pattern.Length));
                 Assert.Equal(game.Exe, ForkPatches.RemoveFixes(patched!, _log.Add));
             }
+        }
+
+        [Fact]
+        public void EveryGraphicsChoiceNamesExactlyOnePatch()
+        {
+            var names = ForkPatches.Load().Graphics.Select(m => m.Name).ToList();
+            Assert.Equal(22, names.Count);
+            foreach (var setting in ModdedGraphics.Settings)
+                foreach (var (label, mods) in setting.Choices)
+                    foreach (var key in mods)
+                        Assert.True(names.Count(n => n.IndexOf(key, StringComparison.Ordinal) >= 0) == 1,
+                            $"{setting.Label} / {label}: '{key}' does not name exactly one graphics patch");
         }
 
         [Fact]
@@ -532,6 +545,136 @@ namespace AstroHybrid.App.Tests
             var bad = (byte[])patched.Clone();
             BitConverter.GetBytes(uint.MaxValue).CopyTo(bad, bad.Length - 28);   // record count
             Assert.Null(ForkPatches.RemoveFixes(bad, _log.Add));
+        }
+
+        // ------------------------------------------------------------------ graphics options
+
+        private string PatchedGame(out byte[] patched)
+        {
+            var game = FakeGame.Create();
+            patched = ForkPatches.ApplyFixes(game.Exe, Resolve(game), _log.Add)!;
+            string exe = Path.Combine(_runHybrid, "AstroBot.exe");
+            File.WriteAllBytes(exe, patched);
+            return exe;
+        }
+
+        private static ForkPatches.State GraphicsState(string exe)
+        {
+            using var file = File.OpenRead(exe);
+            return ForkPatches.ReadGraphics(file)!;
+        }
+
+        private static Dictionary<string, int> Lowest() =>
+            ModdedGraphics.Settings.ToDictionary(s => s.Key, s => s.Choices.Length - 1);
+
+        [Fact]
+        public void TheExecutableRemembersTheGamesOwnBytesUnderEveryGraphicsChunk()
+        {
+            string exe = PatchedGame(out _);
+            var game = FakeGame.Create();
+            var state = GraphicsState(exe);
+            var data = ForkPatches.Load();
+            Assert.Equal(data.Anchors.Values.Count(a => a.Optional && a.Id[0] == 'a'), state.Anchors.Count);
+            foreach (var c in data.Graphics.SelectMany(m => m.Off).Where(c => c.Anchor != null))
+            {
+                long at = FakeGame.CodeOffset(state.Anchors[c.Anchor!]);
+                Assert.Equal(game.Exe.Skip((int)at).Take(c.OriginalLength), state.Originals[state.Anchors[c.Anchor!]].Take(c.OriginalLength));
+            }
+            Assert.Equal(22, ForkPatches.GraphicsWrites(state).Count);
+        }
+
+        [Fact]
+        public void GraphicsOptionsSwitchBackToTheExactGame()
+        {
+            string exe = PatchedGame(out var patched);
+            var stamp = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(exe, stamp);
+
+            string message = ModdedGraphics.Apply(exe, Lowest());
+            Assert.DoesNotContain("skipped", message);
+            var lowest = File.ReadAllBytes(exe);
+            Assert.NotEqual(patched, lowest);
+            Assert.Equal(stamp, File.GetLastWriteTimeUtc(exe));   // shader preparation keys on the time
+            // taking the physics fixes out also takes the options out: their code is in the same section
+            Assert.Equal(FakeGame.Create().Exe, ForkPatches.RemoveFixes(lowest, _log.Add));
+
+            // every setting one step up from the lowest, then all vanilla: back to the game as set up
+            Assert.DoesNotContain("skipped", ModdedGraphics.Apply(exe,
+                ModdedGraphics.Settings.ToDictionary(s => s.Key, s => Math.Max(1, s.Choices.Length - 2))));
+            message = ModdedGraphics.Apply(exe, null);
+            Assert.Contains("all vanilla", message);
+            Assert.Equal(patched, File.ReadAllBytes(exe));
+            Assert.Contains("(0 bytes changed", ModdedGraphics.Apply(exe, null));
+        }
+
+        [Fact]
+        public void GraphicsOptionsWriteTheChosenPatch()
+        {
+            string exe = PatchedGame(out _);
+            var data = ForkPatches.Load();
+            // a setting with one patch for its one choice: its 'on' bytes must be in the file afterwards
+            var setting = ModdedGraphics.Settings.First(s => s.Key == "dof");
+            var mod = ForkPatches.GraphicsWrites(GraphicsState(exe)).Single(m => m.Name.Contains(setting.Choices[1].Mods.Single()));
+            ModdedGraphics.Apply(exe, new Dictionary<string, int> { ["dof"] = 1 });
+            var file = File.ReadAllBytes(exe);
+            var section = PatchSectionRaw(file);
+            foreach (var (guest, on, _) in mod.Writes)
+            {
+                long at = guest >= data.SectionGuest ? section + (long)(guest - data.SectionGuest) : FakeGame.CodeOffset(guest);
+                Assert.Equal(on, file.Skip((int)at).Take(on.Length).ToArray());
+            }
+        }
+
+        [Fact]
+        public void GraphicsOptionsLeaveAnUnknownGameAlone()
+        {
+            string exe = PatchedGame(out _);
+            var writes = ForkPatches.GraphicsWrites(GraphicsState(exe)).SelectMany(m => m.Writes).ToList();
+            var (guest, _, _) = writes.First(w => w.Guest < 0x12000000);
+            // a byte that no graphics patch (nor the game) has at that spot
+            var possible = new HashSet<byte>(writes.Where(w => w.Guest <= guest && guest < w.Guest + (ulong)w.On.Length)
+                .SelectMany(w => new[] { w.On[guest - w.Guest], w.Off[guest - w.Guest] }));
+            var file = File.ReadAllBytes(exe);
+            file[FakeGame.CodeOffset(guest)] = (byte)Enumerable.Range(0, 256).First(v => !possible.Contains((byte)v));
+            File.WriteAllBytes(exe, file);
+
+            string message = ModdedGraphics.Apply(exe, Lowest());
+            Assert.Contains("unexpected bytes", message);
+            Assert.Equal(file, File.ReadAllBytes(exe));   // nothing written
+        }
+
+        [Fact]
+        public void GraphicsOptionsNeedTheFixes()
+        {
+            var game = FakeGame.Create();
+            string exe = Path.Combine(_runHybrid, "AstroBot.exe");
+            File.WriteAllBytes(exe, game.Exe);
+            Assert.Contains("need the physics fixes", ModdedGraphics.Apply(exe, Lowest()));
+            Assert.DoesNotContain("skipped", ModdedGraphics.Apply(exe, null));
+            Assert.Equal(game.Exe, File.ReadAllBytes(exe));
+        }
+
+        [Fact]
+        public void AGameWithoutAGraphicsAnchorOnlyLosesTheOptionsThatNeedIt()
+        {
+            var game = FakeGame.Create();
+            game.Exe[FakeGame.CodeOffset((ulong)game.PatternAt["a48"])] ^= 0xff;   // 4K textures load at 2K
+            string exe = Path.Combine(_runHybrid, "AstroBot.exe");
+            File.WriteAllBytes(exe, ForkPatches.ApplyFixes(game.Exe, Resolve(game), _log.Add)!);
+            Assert.Equal(21, ForkPatches.GraphicsWrites(GraphicsState(exe)).Count);
+            Assert.Contains("matches 0 patches, skipped", ModdedGraphics.Apply(exe, new Dictionary<string, int> { ["textures"] = 2 }));
+            Assert.Contains("(", ModdedGraphics.Apply(exe, new Dictionary<string, int> { ["dof"] = 1 }));
+        }
+
+        private static long PatchSectionRaw(byte[] exe)
+        {
+            int count = BitConverter.ToUInt16(exe, 0x46);
+            for (int i = 0; i < count; i++)
+            {
+                int h = 0x58 + 240 + 40 * i;
+                if (System.Text.Encoding.ASCII.GetString(exe, h, 6) == ".kyfix") return BitConverter.ToUInt32(exe, h + 20);
+            }
+            throw new InvalidDataException("no .kyfix");
         }
 
         // ------------------------------------------------------------------ each executable of an installation

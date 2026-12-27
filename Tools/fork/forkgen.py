@@ -1,4 +1,4 @@
-# forkgen.py - turn the Astro Bot 1.018 AstroHybrid physics fixes (hybrid_kyfixes) into
+# forkgen.py - turn the Astro Bot 1.018 AstroHybrid physics fixes (hybrid_kyfixes) and modded graphics into
 # version-independent data for the launcher: every game address a patch touches or references becomes an "anchor"
 # (a byte pattern of the surrounding game code with rel32 / rip disp32 wildcarded, unique in 1.018), and every patch
 # is a list of chunks (bytes + fixups that are filled in with the anchors' addresses found in the user's exe).
@@ -19,6 +19,7 @@ H = os.path.dirname(os.path.abspath(__file__))
 BACKUP = os.environ.get('FORK_BASE_EXE', '')
 OUT = os.environ.get('FORK_OUT') or os.path.normpath(os.path.join(H, '..', '..', 'AstroHybrid.App', 'Resources',
                                                                   'astrohybrid-fork-patches.json'))
+GFX_JSON = os.environ.get('FORK_GFX_JSON') or os.path.join(H, 'inputs', 'modded-graphics-01.018.json')
 CLEAN_ELF = os.environ.get('FORK_CLEAN_ELF', '')   # untouched 1.018 PS5 code
 CLEAN = None
 SEC_GUEST, SEC_VSIZE = 0x12000000, 0x30000
@@ -172,6 +173,10 @@ def kyfix_patches():
     code_ranges.append((g['CODE'], 0x200))
     return sites, raw, code_ranges
 
+def gfx_mods():
+    j = json.load(open(GFX_JSON))
+    return j if isinstance(j, list) else j['mods']
+
 def refs_in(buf, base, lo=0, hi=None, stop_int3=True):
     """(field offset, insn end offset, target) for rel32 branches and rip disp32 in buf[lo:hi] (offsets from buf)"""
     hi = len(buf) if hi is None else hi; out = []
@@ -239,6 +244,21 @@ def gen():
     site_check = [{'at': {'a': anchor(g_)}, 'hex': off.hex().upper()} for g_, off, onb in sites]
     mods.append({'id': 'fixes', 'name': '[Fixes] General stability and physics fixes for delta time', 'permanent': True,
                  'on': on})
+    # graphics: switched at launch; both states are stored (off = the game's own bytes, which the launcher keeps in the
+    # executable's way back). Their anchors are optional: a game without one loses only the options that need it.
+    fixes_anchors = set(anchors)
+    for m in gfx_mods():
+        onl, offl = [], []
+        for w in m['memory']:
+            o = int(w['offset'], 16); onb = bytes.fromhex(w['on']); offb = bytes.fromhex(w['off'])
+            if o >= SEC_GUEST:
+                onl.append(chunk(o, onb)); offl.append({'at': {'s': '%x' % (o - SEC_GUEST)}, 'hex': offb.hex().upper(), 'fix': []})
+            else:
+                assert code[o:o + len(offb)] == offb, ('off bytes differ from the game', hex(o))
+                onl.append(chunk(o, onb, stop_int3=False)); offl.append({'at': {'a': anchor(o)}, 'orig': len(offb)})
+        mods.append({'id': 'gfx', 'name': m['name'], 'on': onl, 'off': offl})
+    for k in anchors:
+        if k not in fixes_anchors: anchors[k]['optional'] = True
     for base, end in SHORT:      # short branches leaving a site chunk keep the game's own distance: the pattern
         a = anchors[by_addr[base]]  # that finds the site must include the branch, so a match proves the same layout
         assert a['kind'] == 'code' and base - a['delta'] + len(a['pat']) // 2 >= end, ('pattern too short', hex(base))

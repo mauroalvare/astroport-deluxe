@@ -642,6 +642,7 @@ namespace AstroHybrid.App.ViewModels
             Settings.FsrVersion = defaults.FsrVersion;
             Settings.FsrSharpnessPercent = defaults.FsrSharpnessPercent;
             Settings.FsrSkip1To1 = defaults.FsrSkip1To1;
+            Settings.ModdedGraphics = defaults.ModdedGraphics;
             Settings.UpscalerViewCache = defaults.UpscalerViewCache;
             Settings.DlssgDisplayFit = defaults.DlssgDisplayFit;
             Settings.DlssgDisplayCap = defaults.DlssgDisplayCap;

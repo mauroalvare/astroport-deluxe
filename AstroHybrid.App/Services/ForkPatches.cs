@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace AstroHybrid.App.Services
 {
     // Version-adaptive game patches: the delta-time physics fixes ("[Fixes] General stability and physics fixes for
-    // delta time", from the KytyPS5 patch set).
+    // delta time", from the KytyPS5 patch set) and the modded graphics options (Services/ModdedGraphics.cs).
     //
     // Resources/astrohybrid-fork-patches.json is generated from the 01.018.000 patches (Tools/fork/forkgen.py). The
     // patches touch and reference game code at many addresses that move between game versions, so each address is
@@ -29,6 +29,10 @@ namespace AstroHybrid.App.Services
     // Each executable carries its own way back: the game's bytes under every chunk, the file length and the header
     // fields follow the last section, outside the loaded image, and RemoveFixes puts them back byte for byte. The
     // spots do not overlap the ones of any other launcher patch, so those can come before or after.
+    //
+    // The graphics options use the same section and are switched at every launch, so the way back also covers their
+    // spots, and a table before it keeps where their anchors are: once an option is on, its pattern no longer matches.
+    // Their anchors are optional: a game version without one only loses the options that need it.
     internal static class ForkPatches
     {
         public const string StateFileName = "astrohybrid-fork-state.json";
@@ -53,13 +57,14 @@ namespace AstroHybrid.App.Services
             public byte[] Bytes = Array.Empty<byte>();
             public (int Field, int End, string Target)[] Fixups = Array.Empty<(int, int, string)>();
             public byte[]? Expect; public bool[]? ExpectFixed;
+            public int OriginalLength;      // graphics 'off' chunk at an anchor: the game's own bytes (from the way back)
         }
 
         internal sealed class Mod
         {
             public string Id = "", Name = "";
             public bool Permanent;
-            public List<Chunk> On = new List<Chunk>();
+            public List<Chunk> On = new List<Chunk>(), Off = new List<Chunk>();
         }
 
         internal sealed class Data
@@ -68,6 +73,7 @@ namespace AstroHybrid.App.Services
             public Dictionary<string, Anchor> Anchors = new Dictionary<string, Anchor>();
             public List<Mod> Mods = new List<Mod>();
             public Mod Fixes => Mods.Single(m => m.Id == "fixes");
+            public IEnumerable<Mod> Graphics => Mods.Where(m => m.Id == "gfx");
         }
 
         internal sealed class State
@@ -75,6 +81,8 @@ namespace AstroHybrid.App.Services
             public string Version = "";
             // anchor id -> guest address
             public Dictionary<string, ulong> Anchors = new Dictionary<string, ulong>();
+            // guest address -> the game's own bytes there, for the graphics chunks in game code (ReadGraphics)
+            public Dictionary<ulong, byte[]> Originals = new Dictionary<ulong, byte[]>();
         }
 
         private static Data? _data;
@@ -113,6 +121,7 @@ namespace AstroHybrid.App.Services
                     Permanent = m.TryGetProperty("permanent", out var perm) && perm.GetBoolean(),
                 };
                 mod.On.AddRange(m.GetProperty("on").EnumerateArray().Select(ParseChunk));
+                if (m.TryGetProperty("off", out var off)) mod.Off.AddRange(off.EnumerateArray().Select(ParseChunk));
                 data.Mods.Add(mod);
             }
             return _data = data;
@@ -124,6 +133,7 @@ namespace AstroHybrid.App.Services
             var at = c.GetProperty("at");
             if (at.TryGetProperty("s", out var s)) chunk.SectionOffset = (uint)ParseHex(s.GetString()!);
             else chunk.Anchor = at.GetProperty("a").GetString();
+            if (c.TryGetProperty("orig", out var orig)) { chunk.OriginalLength = orig.GetInt32(); return chunk; }
             chunk.Bytes = Hex(c.GetProperty("hex").GetString()!);
             if (c.TryGetProperty("fix", out var fix))
                 chunk.Fixups = fix.EnumerateArray()
@@ -287,14 +297,18 @@ namespace AstroHybrid.App.Services
                 }
                 // Every game-code chunk must hold the game's own bytes.
                 foreach (var mod in data.Mods)
-                    foreach (var c in Present(mod, state).Where(c => c.Anchor != null))
+                    foreach (var c in Present(mod, state).Where(c => c.Anchor != null).ToList())
                     {
                         long f = pe.FileOffset(state.Anchors[c.Anchor!], c.Bytes.Length);
-                        if (f < 0 || c.Expect == null || !Matches(exe, f, c.Expect, c.ExpectFixed!))
+                        if (f >= 0 && c.Expect != null && Matches(exe, f, c.Expect, c.ExpectFixed!)) continue;
+                        if (mod.Id == "gfx")
                         {
-                            log($"fork patches: not applied, unexpected game code at 0x{state.Anchors[c.Anchor!]:x} ({mod.Name})");
-                            return null;
+                            log($"fork patches: unexpected game code at 0x{state.Anchors[c.Anchor!]:x}, left out: {mod.Name}");
+                            state.Anchors.Remove(c.Anchor!);
+                            break;
                         }
+                        log($"fork patches: not applied, unexpected game code at 0x{state.Anchors[c.Anchor!]:x} ({mod.Name})");
+                        return null;
                     }
                 log($"fork patches: {state.Anchors.Count} of {data.Anchors.Count} anchors resolved for {version}");
                 return state;
@@ -314,6 +328,7 @@ namespace AstroHybrid.App.Services
         internal static (ulong Guest, byte[] Bytes) Place(Data data, State state, Chunk c)
         {
             ulong at = c.Anchor == null ? data.SectionGuest + c.SectionOffset : state.Anchors[c.Anchor];
+            if (c.OriginalLength > 0) return (at, state.Originals[at].Take(c.OriginalLength).ToArray());
             var b = (byte[])c.Bytes.Clone();
             foreach (var (field, end, target) in c.Fixups)
             {
@@ -332,6 +347,16 @@ namespace AstroHybrid.App.Services
         // u32, original section count u32, magic.
         private static readonly byte[] BackMagic = System.Text.Encoding.ASCII.GetBytes("KYFIXORG");
         private const int BackFooter = 5 * 4 + 8;
+        // Before the records: guest address u64, length u32 and number u32 (the id is "a" + number) of every graphics
+        // anchor of this game (length 0: no graphics chunk is written there), then their count u32 and magic.
+        private static readonly byte[] GraphicsMagic = System.Text.Encoding.ASCII.GetBytes("KYFIXGFX");
+        private const int GraphicsEntry = 16, GraphicsFooter = 4 + 8;
+
+        private static List<(string Id, ulong Guest, int Length)> GraphicsAnchors(Data data, State state) =>
+            data.Graphics.SelectMany(m => m.Off.Select(c => (Id: c.Anchor, Length: c.OriginalLength))
+                    .Concat(m.On.SelectMany(c => c.Fixups).Select(f => (Id: (string?)f.Target, Length: 0))))
+                .Where(x => x.Id != null && state.Anchors.ContainsKey(x.Id))
+                .GroupBy(x => x.Id!).Select(g => (g.Key, state.Anchors[g.Key], g.Max(x => x.Length))).ToList();
 
         // Appends the patch section and writes the physics fixes. Returns the new executable, or null (logged)
         // when it cannot be done; the input is not changed.
@@ -359,9 +384,14 @@ namespace AstroHybrid.App.Services
                 }
 
                 uint rawPointer = ((uint)exe.Length + fileAlign - 1) / fileAlign * fileAlign;
-                var sites = Present(data.Fixes, state).Where(c => c.Anchor != null).ToList();
-                int records = sites.Sum(c => 8 + c.Bytes.Length);
-                var result = new byte[rawPointer + data.SectionSize + records + BackFooter];
+                var graphics = GraphicsAnchors(data, state);
+                var sites = Present(data.Fixes, state).Where(c => c.Anchor != null)
+                    .Select(c => (Guest: state.Anchors[c.Anchor!], Length: c.Bytes.Length)).ToList();
+                int spots = sites.Count;
+                sites.AddRange(graphics.Where(g => g.Length > 0).Select(g => (g.Guest, g.Length)));
+                int records = sites.Sum(s => 8 + s.Length);
+                int table = GraphicsEntry * graphics.Count + GraphicsFooter;
+                var result = new byte[rawPointer + data.SectionSize + table + records + BackFooter];
                 Buffer.BlockCopy(exe, 0, result, 0, exe.Length);
                 bool gap = sizeOfImage < sectionRva;
                 int headers = 0;
@@ -373,14 +403,24 @@ namespace AstroHybrid.App.Services
                 var grown = Pe.Read(result);
                 int back = (int)(rawPointer + data.SectionSize);
                 void Put(uint value) { BitConverter.GetBytes(value).CopyTo(result, back); back += 4; }
-                foreach (var c in sites)
+                foreach (var (id, guest, length) in graphics)
                 {
-                    long f = pe.FileOffset(state.Anchors[c.Anchor!], c.Bytes.Length);
-                    if (f < 0) throw new InvalidDataException($"0x{state.Anchors[c.Anchor!]:x} is outside the executable");
+                    Put((uint)guest);
+                    Put((uint)(guest >> 32));
+                    Put((uint)length);
+                    Put(uint.Parse(id.Substring(1)));
+                }
+                Put((uint)graphics.Count);
+                GraphicsMagic.CopyTo(result, back);
+                back += GraphicsMagic.Length;
+                foreach (var (guest, length) in sites)
+                {
+                    long f = pe.FileOffset(guest, length);
+                    if (f < 0) throw new InvalidDataException($"0x{guest:x} is outside the executable");
                     Put((uint)f);
-                    Put((uint)c.Bytes.Length);
-                    Buffer.BlockCopy(exe, (int)f, result, back, c.Bytes.Length);
-                    back += c.Bytes.Length;
+                    Put((uint)length);
+                    Buffer.BlockCopy(exe, (int)f, result, back, length);
+                    back += length;
                 }
                 Put((uint)sites.Count);
                 Put((uint)records);
@@ -395,7 +435,7 @@ namespace AstroHybrid.App.Services
                     if (f < 0) throw new InvalidDataException($"0x{guest:x} is outside the executable");
                     Buffer.BlockCopy(bytes, 0, result, (int)f, bytes.Length);
                 }
-                log($"fork patches: physics fixes applied ({sites.Count} spots)");
+                log($"fork patches: physics fixes applied ({spots} spots)");
                 return result;
             }
             catch (Exception ex)
@@ -444,6 +484,78 @@ namespace AstroHybrid.App.Services
                 log("fork patches: not removed (" + ex.Message + ")");
                 return null;
             }
+        }
+
+        // Where the graphics options go in an executable with the physics fixes, and the game's own bytes there. Null when
+        // it has no table (no fixes, or fixes added before the options existed). Only the headers and the end are read.
+        public static State? ReadGraphics(Stream file)
+        {
+            byte[] Read(long at, long n)
+            {
+                if (at < 0 || n < 0 || n > 0x100000 || at + n > file.Length) throw new InvalidDataException("bad graphics table");
+                var b = new byte[n];
+                file.Position = at;
+                for (int i = 0, r; i < b.Length; i += r)
+                    if ((r = file.Read(b, i, b.Length - i)) <= 0) throw new EndOfStreamException();
+                return b;
+            }
+            try
+            {
+                var pe = Pe.Read(Read(0, Math.Min(file.Length, 0x1000)));
+                if (!pe.Has(".kyfix")) return null;
+                long end = file.Length - BackFooter;
+                var footer = Read(end, BackFooter);
+                if (!footer.Skip(20).SequenceEqual(BackMagic)) return null;
+                uint size = BitConverter.ToUInt32(footer, 4);
+                long tableEnd = end - size;
+                var magic = Read(tableEnd - GraphicsFooter, GraphicsFooter);
+                if (!magic.Skip(4).SequenceEqual(GraphicsMagic)) return null;
+                uint count = BitConverter.ToUInt32(magic, 0);
+                var table = Read(tableEnd - GraphicsFooter - (long)GraphicsEntry * count, (long)GraphicsEntry * count);
+                var records = Read(tableEnd, size);
+                var saved = new Dictionary<long, byte[]>();
+                for (int at = 0; at < records.Length;)
+                {
+                    int n = BitConverter.ToInt32(records, at + 4);
+                    if (n <= 0 || n > records.Length - at - 8) throw new InvalidDataException("bad record of the original bytes");
+                    saved[BitConverter.ToUInt32(records, at)] = records.Skip(at + 8).Take(n).ToArray();
+                    at += 8 + n;
+                }
+                var state = new State();
+                for (int i = 0; i < count; i++)
+                {
+                    ulong guest = BitConverter.ToUInt64(table, GraphicsEntry * i);
+                    int length = BitConverter.ToInt32(table, GraphicsEntry * i + 8);
+                    state.Anchors["a" + BitConverter.ToUInt32(table, GraphicsEntry * i + 12)] = guest;
+                    if (length > 0) state.Originals[guest] = saved[pe.FileOffset(guest, length)];
+                }
+                return state;
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is KeyNotFoundException || ex is ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        // The graphics mods this game has every spot for, as guest writes (each with the bytes for on and off).
+        internal static List<(string Name, List<(ulong Guest, byte[] On, byte[] Off)> Writes)> GraphicsWrites(State state)
+        {
+            var data = Load();
+            bool Has(string? anchor) => anchor == null || anchor.StartsWith("s:", StringComparison.Ordinal) || state.Anchors.ContainsKey(anchor);
+            var result = new List<(string, List<(ulong, byte[], byte[])>)>();
+            foreach (var m in data.Graphics.Where(m => m.On.All(c => Has(c.Anchor) && c.Fixups.All(f => Has(f.Target)))))
+            {
+                var writes = new List<(ulong, byte[], byte[])>();
+                for (int i = 0; i < m.On.Count; i++)
+                {
+                    var (guest, on) = Place(data, state, m.On[i]);
+                    var (offGuest, off) = Place(data, state, m.Off[i]);
+                    if (offGuest != guest || off.Length != on.Length) throw new InvalidDataException("graphics chunk mismatch in " + m.Name);
+                    writes.Add((guest, on, off));
+                }
+                result.Add((m.Name, writes));
+            }
+            return result;
         }
 
         private static void WriteSectionHeader(byte[] d, int at, string name, uint vsize, uint rva, uint rawSize, uint rawPtr, uint flags)
