@@ -371,7 +371,7 @@
     "minimum": {
       "os": "Windows 10 / 11 (64-bit) or Linux",
       "cpu": "6-core / 12-thread modern processor with strong single-thread performance (e.g., Ryzen 5 5600 / Core i5-12400; older 6-core CPUs such as Core i5-11400F may dip below 30 FPS in heavy scenes unless using 720p/540p and Stability Mode)",
-      "gpu": "Vulkan 1.3 capable GPU with 8 GB+ VRAM (e.g., RTX 3060 / RX 6600 XT / Intel Arc; use Faster lighting and FSR / DLSS / XeSS or 720p/540p on mid-range cards)",
+      "gpu": "Vulkan 1.3 capable GPU with 8 GB+ VRAM (e.g., RTX 3060 / RX 6600 XT; use Faster lighting and FSR / DLSS / XeSS or 720p/540p on mid-range cards)",
       "ram": "16 GB (32 GB recommended for smoother shader caching)"
     },
     "recommended": {
