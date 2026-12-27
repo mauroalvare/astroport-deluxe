@@ -8,11 +8,16 @@ process. Preserve the launcher cap, hard mute, vibration channels and
 compatibility with hosts without the optional Kyty export. Exercise
 volume changes mid-stream with a test-only host, including when the
 first audio block precedes the renderer DLL.
-
 ---
+ core/libs/prx/libSceAudioOut/CMakeLists.txt   | 14 +++++++++-
+ .../libSceAudioOut/src/AudioOut2PadMix.cpp    | 22 ++++++++++++++-
+ .../libSceAudioOut/tests/AudioOut2PadMix.cpp  | 27 +++++++++++++++++++
+ .../libSceAudioOut/tests/PadSpeakerHost.cpp   |  9 +++++++
+ 4 files changed, 70 insertions(+), 2 deletions(-)
+ create mode 100644 core/libs/prx/libSceAudioOut/tests/PadSpeakerHost.cpp
 
 diff --git a/core/libs/prx/libSceAudioOut/CMakeLists.txt b/core/libs/prx/libSceAudioOut/CMakeLists.txt
-index 6a21149..c8908b2 100644
+index 5c193ed3915..d9da8f593ee 100644
 --- a/core/libs/prx/libSceAudioOut/CMakeLists.txt
 +++ b/core/libs/prx/libSceAudioOut/CMakeLists.txt
 @@ -137,7 +137,19 @@ if(BUILD_TESTING)
@@ -37,7 +42,7 @@ index 6a21149..c8908b2 100644
      endif()
  
 diff --git a/core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp b/core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp
-index 373b2b2..e0159bd 100644
+index 233f1841b18..aa8a3f23052 100644
 --- a/core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp
 +++ b/core/libs/prx/libSceAudioOut/src/AudioOut2PadMix.cpp
 @@ -7,6 +7,7 @@
@@ -48,7 +53,7 @@ index 373b2b2..e0159bd 100644
  #include <windows.h>
  #endif
  
-@@ -67,8 +68,26 @@ AudioOut2PadLayout AudioOut2PadLayoutForDriver(const char* driver) {
+@@ -69,8 +70,26 @@ AudioOut2PadLayout AudioOut2PadLayoutForDriver(const char* driver) {
      return layout;
  }
  
@@ -76,7 +81,7 @@ index 373b2b2..e0159bd 100644
          const char* enabled = std::getenv("ASTROHYBRID_DS_SPEAKER");
          if (enabled != nullptr && enabled[0] == '0') return 0.0f;
          const char* volume = std::getenv("ASTROHYBRID_DS_SPEAKER_VOLUME");
-@@ -78,6 +97,7 @@ void AudioOut2WritePadFrames(const float* pad, const AudioOut2PadLayout& layout,
+@@ -80,6 +99,7 @@ void AudioOut2WritePadFrames(const float* pad, const AudioOut2PadLayout& layout,
          if (end == volume || *end != '\0') return 1.0f;
          return static_cast<float>(std::clamp(percent, 0L, 100L)) / 100.0f;
      }();
@@ -85,11 +90,11 @@ index 373b2b2..e0159bd 100644
      for (std::uint32_t frame = 0; frame < frames; frame++) {
          const float* src = pad + static_cast<std::size_t>(frame) * AUDIO_OUT2_PAD_CHANNELS;
 diff --git a/core/libs/prx/libSceAudioOut/tests/AudioOut2PadMix.cpp b/core/libs/prx/libSceAudioOut/tests/AudioOut2PadMix.cpp
-index 74417bd..a07c1c1 100644
+index ecefb19fd0a..1750223d6f3 100644
 --- a/core/libs/prx/libSceAudioOut/tests/AudioOut2PadMix.cpp
 +++ b/core/libs/prx/libSceAudioOut/tests/AudioOut2PadMix.cpp
-@@ -5,6 +5,9 @@
- #include <cstdlib>
+@@ -6,6 +6,9 @@
+ #include <limits>
  #include <stdexcept>
  #include <string>
 +#ifdef _WIN32
@@ -98,7 +103,7 @@ index 74417bd..a07c1c1 100644
  
  static void Require(bool value, const char*) {
      if (!value) std::abort();
-@@ -31,6 +34,30 @@ static void Accumulate(AudioOut2Route route, const float* data, std::uint32_t ch
+@@ -32,6 +35,30 @@ static void Accumulate(AudioOut2Route route, const float* data, std::uint32_t ch
  
  int main(int argc, char** argv) {
      const float expectedSpeakerGain = argc > 1 ? std::stof(argv[1]) : 1.0f;
@@ -131,7 +136,7 @@ index 74417bd..a07c1c1 100644
          const auto rumble = AudioOut2RumbleFromPadFrames(pad, 2);
 diff --git a/core/libs/prx/libSceAudioOut/tests/PadSpeakerHost.cpp b/core/libs/prx/libSceAudioOut/tests/PadSpeakerHost.cpp
 new file mode 100644
-index 0000000..16d6cfb
+index 00000000000..16d6cfb8636
 --- /dev/null
 +++ b/core/libs/prx/libSceAudioOut/tests/PadSpeakerHost.cpp
 @@ -0,0 +1,9 @@
