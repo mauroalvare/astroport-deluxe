@@ -1,4 +1,4 @@
-From 3b6b886c2fc49b9cf51bcaad7b0de3028c03642e Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: AstroHybrid-contributors <noreply@localhost>
 Date: Sun, 13 Dec 2026 17:08:48 +0100
 Subject: [PATCH] perf(cache): reuse translated programs across compatible
@@ -23,10 +23,10 @@ early and check device limits on replay. Test driver and limit changes.
  create mode 100644 tests/ProgramCacheHostTests.inc
 
 diff --git a/src/graphics/host_gpu/graphicContext.h b/src/graphics/host_gpu/graphicContext.h
-index 9ec58c25..caecfd2d 100644
+index f705a1f0..f2138113 100644
 --- a/src/graphics/host_gpu/graphicContext.h
 +++ b/src/graphics/host_gpu/graphicContext.h
-@@ -129,6 +129,7 @@ struct GraphicContext {
+@@ -148,6 +148,7 @@ struct GraphicContext {
  	uint32_t                           subgroup_size                         = 0;
  	uint32_t                           min_subgroup_size                     = 0;
  	uint32_t                           max_subgroup_size                     = 0;
@@ -35,10 +35,10 @@ index 9ec58c25..caecfd2d 100644
  	vk::ShaderStageFlags               required_subgroup_size_stages         = {};
  	Common::Mutex                      queue_mutex;
 diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-index ed4cf596..ccc3041c 100644
+index 7a3c1e7b..d1313c30 100644
 --- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 +++ b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-@@ -37,6 +37,7 @@
+@@ -39,6 +39,7 @@
  #include "graphics/host_gpu/renderer/pipeline/programDiskCache.h"
  #include "graphics/host_gpu/renderer/pipeline/rtSession.h"
  #include "graphics/host_gpu/renderer/pipeline/shaderPrecompile.h"
@@ -46,7 +46,7 @@ index ed4cf596..ccc3041c 100644
  #include "graphics/host_gpu/renderer/pipeline/stagePrepWorker.h"
  #include "graphics/host_gpu/renderer/pipeline/shaderCodeSnapshot.h"
  #include "graphics/host_gpu/renderer/render.h"
-@@ -273,7 +274,7 @@ bool ReadDriverCacheFile(const std::filesystem::path& file_path, const std::stri
+@@ -275,7 +276,7 @@ bool ReadDriverCacheFile(const std::filesystem::path& file_path, const std::stri
  	const auto   path = Common::PathToString(file_path);
  	Common::File file(file_path, Common::File::Mode::Read);
  	const auto   file_size = file.IsInvalid() ? 0 : file.Size();
@@ -55,7 +55,7 @@ index ed4cf596..ccc3041c 100644
  		file.Close();
  		if (log_invalid) {
  			PipelineCacheLog("Vulkan pipeline cache: invalidating {} (invalid file size)", path);
-@@ -282,17 +283,21 @@ bool ReadDriverCacheFile(const std::filesystem::path& file_path, const std::stri
+@@ -284,17 +285,21 @@ bool ReadDriverCacheFile(const std::filesystem::path& file_path, const std::stri
  	}
  	std::string cached_signature(signature.size(), '\0');
  	uint64_t    payload_hash = 0;
@@ -82,7 +82,7 @@ index ed4cf596..ccc3041c 100644
  	    XXH3_64bits(payload.data(), payload.size()) != payload_hash) {
  		payload.clear();
  		if (log_invalid) {
-@@ -2925,7 +2930,7 @@ struct PipelineCache::ProgramCache {
+@@ -3058,7 +3063,7 @@ struct PipelineCache::ProgramCache {
  		ShaderRecompiler::CompileOptions options;
  		options.stage       = stage;
  		// VK_KHR_maintenance8 (upstream 460a196fc): SPIR-V validation accepts dynamic texel offsets.
@@ -91,7 +91,7 @@ index ed4cf596..ccc3041c 100644
  		options.shader_hash = params.hash;
  		options.user_data   = runtime.user_data;
  		options.back_code      = params.back_code;
-@@ -3144,6 +3149,9 @@ struct PipelineCache::ProgramCache {
+@@ -3277,6 +3282,9 @@ struct PipelineCache::ProgramCache {
  		};
  
  		// The permutation: stored, or emitted from a translation.
@@ -101,7 +101,7 @@ index ed4cf596..ccc3041c 100644
  		std::optional<Permutation>                         compiled;
  		std::optional<ProgramDiskCache::PermutationRecord> reloaded; // from_disk
  		std::vector<uint8_t>       specialization_bytes;
-@@ -3174,6 +3182,7 @@ struct PipelineCache::ProgramCache {
+@@ -3307,6 +3315,7 @@ struct PipelineCache::ProgramCache {
  				translated_now = false;
  				if (!DiskPermutationMatches(fresh, loaded, options)) {
  					disk->Invalidate(stored->id);
@@ -109,7 +109,7 @@ index ed4cf596..ccc3041c 100644
  					compiled = FinishPermutation(options, std::move(fresh), prep.specialization,
  					                             times, &words);
  					store    = true;
-@@ -3181,6 +3190,7 @@ struct PipelineCache::ProgramCache {
+@@ -3314,6 +3323,7 @@ struct PipelineCache::ProgramCache {
  				}
  			}
  			if (usable) {
@@ -117,7 +117,7 @@ index ed4cf596..ccc3041c 100644
  				from_disk         = true;
  				reloaded          = stored;
  				times.spirv_words = loaded.spirv.size();
-@@ -3215,6 +3225,7 @@ struct PipelineCache::ProgramCache {
+@@ -3348,6 +3358,7 @@ struct PipelineCache::ProgramCache {
  			                               prep.specialization, push_data_cursor, key.static_state,
  			                               times);
  			translated_now = false;
@@ -125,7 +125,7 @@ index ed4cf596..ccc3041c 100644
  			compiled = FinishPermutation(options, std::move(emitted), prep.specialization, times,
  			                             disk_on ? &words : nullptr);
  			store    = disk_on;
-@@ -3430,6 +3441,11 @@ struct PipelineCache::ProgramCache {
+@@ -3563,6 +3574,11 @@ struct PipelineCache::ProgramCache {
  		ShaderSanitizeStoredInputInfo(input_info);
  		if constexpr (std::is_same_v<InputInfo, ShaderVertexInputInfo>) {
  			input_info.param_alias_mask = 0;
@@ -137,7 +137,7 @@ index ed4cf596..ccc3041c 100644
  		}
  		auto& scratch = ThreadScratch();
  		ProgramKey key;
-@@ -3843,8 +3859,7 @@ struct PipelineCache::ProgramCache {
+@@ -3976,8 +3992,7 @@ struct PipelineCache::ProgramCache {
  		return Result::Ok;
  	}
  
@@ -147,7 +147,7 @@ index ed4cf596..ccc3041c 100644
  		if (Config::ShaderValidationEnabled() && SpirvValidator::AsyncEnabled()) {
  			validator = std::make_unique<SpirvValidator>();
  		}
-@@ -3885,7 +3900,7 @@ struct PipelineCache::ProgramCache {
+@@ -4018,7 +4033,7 @@ struct PipelineCache::ProgramCache {
  	std::mutex                                                  m_reuse_mutex;
  	size_t history_bytes = 0; // Guarded by m_reuse_mutex.
  	vk::Device                                                  device;
@@ -156,7 +156,7 @@ index ed4cf596..ccc3041c 100644
  	// Assigned by compiles running outside m_programs_mutex.
  	std::atomic<uint64_t> next_shader_id {0};
  	std::atomic<uint64_t> speculative_programs {0};
-@@ -5624,14 +5639,8 @@ bool NormalizeListSource(const GraphicContext& graphics, ShaderJournal::Source&
+@@ -5877,14 +5892,8 @@ bool NormalizeListSource(const GraphicContext& graphics, ShaderJournal::Source&
  		case ShaderJournal::Kind::Vertex: {
  			auto info = std::make_unique<ShaderVertexInputInfo>();
  			if (!load(*info)) return false;
@@ -173,7 +173,7 @@ index ed4cf596..ccc3041c 100644
  			store(*info);
  			return true;
  		}
-@@ -5645,6 +5654,7 @@ bool NormalizeListSource(const GraphicContext& graphics, ShaderJournal::Source&
+@@ -5898,6 +5907,7 @@ bool NormalizeListSource(const GraphicContext& graphics, ShaderJournal::Source&
  			auto info = std::make_unique<ShaderComputeInputInfo>();
  			if (!load(*info)) return false;
  			info->host_subgroup_size = graphics.SupportsComputeWave64() ? 64u : 32u;
@@ -181,7 +181,7 @@ index ed4cf596..ccc3041c 100644
  			store(*info);
  			return true;
  		}
-@@ -5861,7 +5871,7 @@ struct PipelineCache::StatsReporter {
+@@ -6120,7 +6130,7 @@ struct PipelineCache::StatsReporter {
  };
  
  PipelineCache::PipelineCache(GraphicContext& graphics)
@@ -190,7 +190,7 @@ index ed4cf596..ccc3041c 100644
        m_diagnostics(std::make_unique<PipelineDiagnostics>()) {
  	EXIT_NOT_IMPLEMENTED(!Common::Thread::IsMainThread());
  	// Each cache counts its generations in its own range, so a per-thread lookup memo left by a
-@@ -6084,16 +6094,14 @@ void PipelineCache::InitializeProgramDiskCache() {
+@@ -6289,16 +6299,14 @@ void PipelineCache::InitializeProgramDiskCache() {
  		}
  		path = std::filesystem::path("_PipelineCache") / (title_id + ".programs.bin");
  	}
@@ -211,7 +211,7 @@ index ed4cf596..ccc3041c 100644
  	settings.identity.insert(settings.identity.end(), device.begin(), device.end());
  	m_program_disk            = std::make_unique<ProgramDiskCache>(std::move(settings));
  	m_program_cache->disk     = m_program_disk.get();
-@@ -6705,25 +6713,10 @@ void FinishMeshStage(const GraphicContext& graphics, ShaderVertexInputInfo& vert
+@@ -7160,25 +7168,10 @@ void FinishMeshStage(const GraphicContext& graphics, ShaderVertexInputInfo& vert
  		ExitWithoutMeshShaders(graphics);
  	}
  	auto& mesh = vertex_info.mesh;
@@ -241,7 +241,7 @@ index ed4cf596..ccc3041c 100644
  	}
  }
  
-@@ -6990,10 +6983,7 @@ ShaderProgram PipelineCache::GetComputeProgram(const HW::ComputeShaderInfo& regs
+@@ -7445,10 +7438,7 @@ ShaderProgram PipelineCache::GetComputeProgram(const HW::ComputeShaderInfo& regs
  	// LDS lives in a device buffer (upstream b0bbaef1e; RenderExecutor binds it per dispatch,
  	// BindSharedMemory; KYTY_LDS_DEVICE_BUFFER, default auto), or is clamped (=0).
  	const auto requested = input_info.lds_size_dwords;
@@ -253,7 +253,7 @@ index ed4cf596..ccc3041c 100644
  	if (requested * 4u > lds.limit_bytes) {
  		// Once per shader, named.
  		static std::mutex                   warned_mutex;
-@@ -7054,8 +7044,7 @@ PipelineCache::SpeculativeResult PipelineCache::PrepareComputeProgramSpeculative
+@@ -7509,8 +7499,7 @@ PipelineCache::SpeculativeResult PipelineCache::PrepareComputeProgramSpeculative
  	if (read_failed()) {
  		return SpeculativeResult::ReadFailed;
  	}
@@ -610,10 +610,10 @@ index d6f58ac4..fe3ad4bc 100644
  	std::vector<Record>     m_records;
  	std::unordered_map<Digest, std::vector<uint32_t>, DigestHash> m_sources;
 diff --git a/src/graphics/presentation/window/vulkanWindow.cpp b/src/graphics/presentation/window/vulkanWindow.cpp
-index ae14f4f1..dde6155d 100644
+index 6c12aec8..19d36c26 100644
 --- a/src/graphics/presentation/window/vulkanWindow.cpp
 +++ b/src/graphics/presentation/window/vulkanWindow.cpp
-@@ -1218,6 +1218,7 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics,
+@@ -1228,6 +1228,7 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics,
  	graphics.subgroup_size                 = properties11.subgroupSize;
  	graphics.min_subgroup_size             = subgroup_size_control.minSubgroupSize;
  	graphics.max_subgroup_size             = subgroup_size_control.maxSubgroupSize;
@@ -929,10 +929,10 @@ index aec59314..9f079d12 100644
  
  // --program-cache-tamper-only, with KYTY_PROGRAM_CACHE_VERIFY=1 or background: a stored
 diff --git a/tests/ShaderRecompilerComputeTests.cpp b/tests/ShaderRecompilerComputeTests.cpp
-index b327bf7c..ba1506dd 100644
+index ade4d1b2..274c6d11 100644
 --- a/tests/ShaderRecompilerComputeTests.cpp
 +++ b/tests/ShaderRecompilerComputeTests.cpp
-@@ -48,6 +48,7 @@
+@@ -49,6 +49,7 @@
  #include "graphics/host_gpu/renderer/pipeline/descriptors.h"
  #include "graphics/host_gpu/renderer/pipeline/pipelineCache.h"
  #include "graphics/host_gpu/renderer/pipeline/pipelineLibrary.h"
@@ -941,7 +941,7 @@ index b327bf7c..ba1506dd 100644
  #include "graphics/host_gpu/renderer/pipeline/shaderPrecompile.h"
  #include "graphics/host_gpu/renderer/debug.h"
 diff --git a/tests/shaderCfgTests.cpp b/tests/shaderCfgTests.cpp
-index ec1d94d6..ca921a3f 100644
+index de50f2c8..a1305335 100644
 --- a/tests/shaderCfgTests.cpp
 +++ b/tests/shaderCfgTests.cpp
 @@ -8,6 +8,7 @@
@@ -950,9 +950,9 @@ index ec1d94d6..ca921a3f 100644
  #include "graphics/host_gpu/renderer/pipeline/blendMapping.h"
 +#include "graphics/host_gpu/renderer/pipeline/programCacheHost.h"
  #include "graphics/host_gpu/renderer/pipeline/shaderResourceBarrier.h"
+ #include "graphics/shader/recompiler/CodegenFingerprint.h"
  #include "graphics/shader/recompiler/CodegenOptions.h"
- #include "graphics/shader/recompiler/ShaderRecompiler.h"
-@@ -10638,6 +10639,9 @@ void TestMeshExportStorage() {
+@@ -10695,6 +10696,9 @@ void TestMeshExportStorage() {
      // when its four vertex exports and primitive exports are shared arrays.
      Check(shared_bytes == 3840u * 4u + 192u * 4u + 8u && shared_bytes <= 28672u,
            "mesh staging must retain guest LDS, shared Layer and allocation within the host budget");
