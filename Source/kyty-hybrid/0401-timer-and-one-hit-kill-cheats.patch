@@ -1,14 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: AstroHybrid contributors <noreply@localhost>
-Subject: [PATCH] Add Infinite Time, Extra Time, and One Hit Kill cheats (Runtime/10)
+Date: Sun, 27 Dec 2026 06:54:48 -0300
+Subject: [PATCH] Add Infinite Time, Extra Time, and One Hit Kill cheats
+ (Runtime/10)
 
 Adds Infinite Time, Extra Time (1x/2x/5x/10x) with active-race-only bird sync and
 native offline tainted-path leaderboard blocking, and One Hit Kill (SendDamage
 enemy filter + Mighty Chewy eye phase completion) on PPSA21567 01.019.000,
 bumping AstroHybridCheatRuntime/10.
-
 ---
+ src/hybrid/cheats/astroCheatRuntime.cpp | 347 ++++++++++++++++++++++--
+ src/hybrid/cheats/astro_cheats.h        |  33 ++-
+ src/hybrid/cheats/astro_hooks.h         |  62 ++++-
+ src/hybrid/cheats/astro_timer_combat.h  | 230 ++++++++++++++++
+ 4 files changed, 631 insertions(+), 41 deletions(-)
+ create mode 100644 src/hybrid/cheats/astro_timer_combat.h
+
 diff --git a/src/hybrid/cheats/astroCheatRuntime.cpp b/src/hybrid/cheats/astroCheatRuntime.cpp
-index 9888cb6..d96c7fa 100644
+index 9888cb68..d96c7fab 100644
 --- a/src/hybrid/cheats/astroCheatRuntime.cpp
 +++ b/src/hybrid/cheats/astroCheatRuntime.cpp
 @@ -517,7 +517,9 @@ constexpr uint32_t kParamCheats =
@@ -555,7 +564,7 @@ index 9888cb6..d96c7fa 100644
          ValidateLocked();
      }
 diff --git a/src/hybrid/cheats/astro_cheats.h b/src/hybrid/cheats/astro_cheats.h
-index fc68e7e..ef0b416 100644
+index fc68e7eb..ef0b4169 100644
 --- a/src/hybrid/cheats/astro_cheats.h
 +++ b/src/hybrid/cheats/astro_cheats.h
 @@ -24,9 +24,12 @@ enum class Cheat : uint8_t {
@@ -646,7 +655,7 @@ index fc68e7e..ef0b416 100644
  inline constexpr char kMenuNote[] = "Not saved to the launcher";
  inline constexpr char kMenuHelp[] = "Changes apply only to this session. F10 closes.";
 diff --git a/src/hybrid/cheats/astro_hooks.h b/src/hybrid/cheats/astro_hooks.h
-index 35a77b8..3290dc7 100644
+index 35a77b8f..3290dc76 100644
 --- a/src/hybrid/cheats/astro_hooks.h
 +++ b/src/hybrid/cheats/astro_hooks.h
 @@ -4,6 +4,7 @@
@@ -796,7 +805,7 @@ index 35a77b8..3290dc7 100644
          if (ProfileFor(build.title, build.version_prefix) == nullptr) return false;
 diff --git a/src/hybrid/cheats/astro_timer_combat.h b/src/hybrid/cheats/astro_timer_combat.h
 new file mode 100644
-index 0000000..8819962
+index 00000000..88199625
 --- /dev/null
 +++ b/src/hybrid/cheats/astro_timer_combat.h
 @@ -0,0 +1,230 @@
