@@ -204,6 +204,7 @@ namespace AstroHybrid.App.Services
                 var exe = Path.Combine(_runHybrid, "AstroBot.exe");
                 foreach (var old in Directory.GetFiles(_runHybrid, "AstroBot*.exe").Concat(Directory.GetFiles(_runHybrid, "AstroBot*.json")))
                     File.Delete(old);
+                File.Delete(Path.Combine(_runHybrid, HavokLockUpgradeMarker)); // the new executables do not have it
                 // The game uses AMD-only instructions (SSE4a EXTRQ, and VRSQRTPS / VRCPPS whose results differ on
                 // other CPUs: the game hangs after the title screen there). --to-intel replaces them with
                 // equivalent code; an AMD CPU keeps the original code.
@@ -231,7 +232,6 @@ namespace AstroHybrid.App.Services
             if (ApplyShipBulletPatch(baseBytes, Log)) File.WriteAllBytes(basePath, baseBytes);
             bool clothPatched = ApplyClothPhysicsPatches(baseBytes, Log);
             bool havokPatched = ApplyHavokContactShapeNullGuard(baseBytes, Log);
-            bool havokLockPatched = ApplyHavokLockBackoff(baseBytes, Log);
             bool cmdbufPatched = ApplyCommandBufferPatches(baseBytes, Log);
             bool garlicPatched = ApplyGarlicPoolPatch(baseBytes, Log);
             bool palettePatched = ApplyBonePaletteTrim(baseBytes, Log);
@@ -240,7 +240,7 @@ namespace AstroHybrid.App.Services
             // gets them.
             Report(82, "Applying the physics fixes...");
             features.PhysicsFixes = ApplyPhysicsFixes(ref baseBytes, version, Log);
-            if (clothPatched || havokPatched || havokLockPatched || cmdbufPatched || garlicPatched || palettePatched || progressPatched || features.PhysicsFixes)
+            if (clothPatched || havokPatched || cmdbufPatched || garlicPatched || palettePatched || progressPatched || features.PhysicsFixes)
                 File.WriteAllBytes(basePath, baseBytes);
             ApplyVariantPatches(baseBytes, features, overwriteExisting: true, overwriteUltrawide: true, Log);
             if (features.Ultrawide || features.SuperUltrawide)
@@ -1101,6 +1101,8 @@ namespace AstroHybrid.App.Services
         // goes through a stub in the unused end of the code section: read the lock (without writing to it) between
         // up to 1024 PAUSEs, then sceKernelUsleep(50), then try again. The registers used are free there: both
         // loops follow a call and hold nothing in caller-saved registers but eax and ecx, which the stub restores.
+        // Off by default: with 16 threads it did not change the frame rate, and together with APS5_YIELD_CPU_HOLD=1
+        // the GPU was lost in stress runs. ASTROHYBRID_HAVOK_LOCK_BACKOFF=1 puts it in at the next launch.
         private static bool ApplyHavokLockBackoff(byte[] data, Action<string> log)
         {
             var (first, firstAny) = HexPattern("31C0B901000000" + string.Concat(Enumerable.Repeat("??", 15)) + "F00FB14B0874A931C0F390EBF3");
@@ -1149,18 +1151,41 @@ namespace AstroHybrid.App.Services
             for (int i = 5; i < size; i++) data[at + i] = 0x90;
         }
 
-        public bool UpgradeHavokLockBackoff(string exeName, Action<string>? log = null)
+        // Puts the game's own two loops back and clears the stubs.
+        private static bool RemoveHavokLockBackoff(byte[] data, Action<string> log)
+        {
+            string any(int count) => string.Concat(Enumerable.Repeat("??", count));
+            var (first, firstAny) = HexPattern("31C0B901000000" + any(15) + "F00FB14B0874A9E9" + any(4) + "90");
+            var (second, secondAny) = HexPattern("31C0B901000000F00FB14B08748E" + any(14) + "E9" + any(4) + "909090909090E970FFFFFF");
+            int firstWait = FindUnique(data, first, out _, firstAny) + 29;
+            int secondWait = FindUnique(data, second, out _, secondAny) + 28;
+            if (firstWait < 29 || secondWait < 28) return false;
+            byte[] stub = Hex("BA00040000F390837B0800740EFFCA75F4BF32000000E8");
+            int[] stubs = { firstWait + 5 + BitConverter.ToInt32(data, firstWait + 1), secondWait + 5 + BitConverter.ToInt32(data, secondWait + 1) };
+            if (stubs.Any(at => at < 0 || at > data.Length - HavokBackoffStubSize || !data.Skip(at).Take(stub.Length).SequenceEqual(stub)))
+                return false;
+            foreach (int at in stubs) Array.Clear(data, at, HavokBackoffStubSize);
+            Hex("31C0F390EBF3").CopyTo(data, firstWait);
+            Hex("31C0F390F00FB14B0875F5").CopyTo(data, secondWait);
+            log("havok lock back-off removed");
+            return true;
+        }
+
+        // The marker lists the executables that were looked at while it was on, so nothing is read while it stays off.
+        public bool SetHavokLockBackoff(string exeName, bool enable, Action<string>? log = null)
         {
             log ??= _ => { };
             var marker = Path.Combine(_runHybrid, HavokLockUpgradeMarker);
-            if (File.Exists(marker) && File.ReadAllLines(marker).Contains(exeName, StringComparer.OrdinalIgnoreCase)) return false;
+            var seen = File.Exists(marker) ? File.ReadAllLines(marker).ToList() : new List<string>();
             var path = Path.Combine(_runHybrid, exeName);
-            if (!File.Exists(path)) return false;
+            if (seen.Contains(exeName, StringComparer.OrdinalIgnoreCase) == enable || !File.Exists(path)) return false;
             var bytes = File.ReadAllBytes(path);
-            bool patched = ApplyHavokLockBackoff(bytes, log);
-            if (patched) File.WriteAllBytes(path, bytes);
-            File.AppendAllLines(marker, new[] { exeName });
-            return patched;
+            bool changed = enable ? ApplyHavokLockBackoff(bytes, log) : RemoveHavokLockBackoff(bytes, log);
+            if (changed) File.WriteAllBytes(path, bytes);
+            seen.RemoveAll(name => string.Equals(name, exeName, StringComparison.OrdinalIgnoreCase));
+            if (enable) seen.Add(exeName);
+            File.WriteAllLines(marker, seen);
+            return changed;
         }
 
         private static IEnumerable<(uint Rva, uint RawSize, uint RawPtr)> Sections(byte[] exe)

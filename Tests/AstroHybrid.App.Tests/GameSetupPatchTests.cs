@@ -282,7 +282,7 @@ namespace AstroHybrid.App.Tests
             File.WriteAllBytes(path, original);
             var setup = new GameSetup(_root);
 
-            Assert.True(setup.UpgradeHavokLockBackoff("AstroBot.exe"));
+            Assert.True(setup.SetHavokLockBackoff("AstroBot.exe", enable: true));
 
             byte[] patched = File.ReadAllBytes(path);
             foreach (var (wait, retry, stub) in new[] { (0x22D, 0x226, 0x7B0), (0x29C, 0x287, 0x7D8) })
@@ -298,8 +298,25 @@ namespace AstroHybrid.App.Tests
                 if (!(i >= 0x22D && i < 0x233) && !(i >= 0x29C && i < 0x2A7) && i < 0x7B0 || i >= 0x800)
                     Assert.Equal(original[i], patched[i]);
 
-            Assert.False(setup.UpgradeHavokLockBackoff("AstroBot.exe"));
+            Assert.False(setup.SetHavokLockBackoff("AstroBot.exe", enable: true));
             Assert.Equal(patched, File.ReadAllBytes(path));
+
+            Assert.True(setup.SetHavokLockBackoff("AstroBot.exe", enable: false));
+            Assert.Equal(original, File.ReadAllBytes(path));
+            Assert.False(setup.SetHavokLockBackoff("AstroBot.exe", enable: false));
+            Assert.True(setup.SetHavokLockBackoff("AstroBot.exe", enable: true));
+            Assert.Equal(patched, File.ReadAllBytes(path));
+        }
+
+        [Fact]
+        public void HavokLockPatchStaysOffUnlessAskedFor()
+        {
+            string path = Path.Combine(_runHybrid, "AstroBot.exe");
+            byte[] original = LockLoopExecutable();
+            File.WriteAllBytes(path, original);
+
+            Assert.False(new GameSetup(_root).SetHavokLockBackoff("AstroBot.exe", enable: false));
+            Assert.Equal(original, File.ReadAllBytes(path));
         }
 
         [Theory]
@@ -311,7 +328,7 @@ namespace AstroHybrid.App.Tests
             byte[] original = LockLoopExecutable(nid, usedTail);
             File.WriteAllBytes(path, original);
 
-            Assert.False(new GameSetup(_root).UpgradeHavokLockBackoff("AstroBot.exe"));
+            Assert.False(new GameSetup(_root).SetHavokLockBackoff("AstroBot.exe", enable: true));
             Assert.Equal(original, File.ReadAllBytes(path));
         }
 
@@ -322,7 +339,7 @@ namespace AstroHybrid.App.Tests
             byte[] original = LockLoopExecutable(usedTail: 40);
             File.WriteAllBytes(path, original);
 
-            Assert.True(new GameSetup(_root).UpgradeHavokLockBackoff("AstroBot.exe"));
+            Assert.True(new GameSetup(_root).SetHavokLockBackoff("AstroBot.exe", enable: true));
 
             byte[] patched = File.ReadAllBytes(path);
             Assert.Equal(0x7B0 - 40, JumpTarget(patched, 0x22D));
