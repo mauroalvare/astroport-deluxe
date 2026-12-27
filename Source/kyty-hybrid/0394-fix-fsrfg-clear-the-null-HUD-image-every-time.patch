@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: AstroHybrid-contributors <noreply@localhost>
+Date: Sun, 27 Dec 2026 06:51:11 -0300
+Subject: [PATCH] fix(fsrfg): clear the null HUD image every time
+
+0393 remembered the cleared image by its VkImage handle. The texture cache can
+delete that image and the driver can hand the same value to another one, which
+would then be sampled without a clear.
+---
+ src/graphics/host_gpu/renderer/dlss.cpp | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/graphics/host_gpu/renderer/dlss.cpp b/src/graphics/host_gpu/renderer/dlss.cpp
+index b352bc3e..d6a4f7c1 100644
+--- a/src/graphics/host_gpu/renderer/dlss.cpp
++++ b/src/graphics/host_gpu/renderer/dlss.cpp
+@@ -636,7 +636,6 @@ struct HudTarget {
+ };
+ std::array<HudTarget, 4> g_hud_targets {};
+ uint32_t                 g_hud_target_next = 0;
+-VkImage                  g_cleared_hud_null_image = VK_NULL_HANDLE;
+ } // namespace
+ 
+ void RenderExecutor::NoteHudlessTarget(const RenderColorInfo& color) {
+@@ -751,7 +750,9 @@ void RenderExecutor::TryPrepareCompositeHudless(CommandBuffer& buffer, PreparedB
+ 	if (null_img.backing.image == nullptr) {
+ 		return;
+ 	}
+-	if (static_cast<VkImage>(null_img.backing.image) != g_cleared_hud_null_image) {
++	// Cleared every time (once per flip with a HUD): the cache may have deleted the image and the
++	// driver may have given its handle to another one, so a remembered handle proves nothing.
++	{
+ 		buffer.EndRendering();
+ 		const auto cmd = buffer.Handle();
+ 		null_img.Transit(vk::ImageLayout::eTransferDstOptimal, vk::AccessFlagBits2::eTransferWrite, {},
+@@ -762,7 +763,6 @@ void RenderExecutor::TryPrepareCompositeHudless(CommandBuffer& buffer, PreparedB
+ 		                    1, &clear_range);
+ 		null_img.NoteContentWrite();
+ 		buffer.ForgetBoundState();
+-		g_cleared_hud_null_image = static_cast<VkImage>(null_img.backing.image);
+ 	}
+ 
+ 	auto& slot      = pixel.images[1];
