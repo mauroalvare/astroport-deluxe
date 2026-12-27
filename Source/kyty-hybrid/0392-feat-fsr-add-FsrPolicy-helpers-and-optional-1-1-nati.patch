@@ -1,4 +1,4 @@
-From 8246a9fd21ba598fa28b9d6436b3560520e42621 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: LLMLevi <368773057+LLMLevi@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 14:24:44 -0500
 Subject: [PATCH] feat(fsr): add FsrPolicy helpers and optional 1:1 native-pass
@@ -25,10 +25,10 @@ Default behavior (ASTROHYBRID_FSR_SKIP_1TO1 unset or 0) is unchanged.
  create mode 100644 tests/FsrPolicyTests.cpp
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 6b431beb..35a551aa 100644
+index da063440..7fcd9db9 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -2847,6 +2847,9 @@ if(BUILD_TESTING)
+@@ -3002,6 +3002,9 @@ if(BUILD_TESTING)
      add_executable(dlss_startup_tests tests/DlssStartupTests.cpp)
      target_include_directories(dlss_startup_tests PRIVATE src)
      add_test(NAME dlss_startup COMMAND dlss_startup_tests)
@@ -39,10 +39,10 @@ index 6b431beb..35a551aa 100644
          COMMAND virtual_memory_allocation_tests --backing-transfers-only)
      set_tests_properties(virtual_memory_backing_alias_cache PROPERTIES
 diff --git a/src/graphics/host_gpu/renderer/dlss.cpp b/src/graphics/host_gpu/renderer/dlss.cpp
-index 7f55b66c..3beecca5 100644
+index c5c0b0ee..4a4a6dca 100644
 --- a/src/graphics/host_gpu/renderer/dlss.cpp
 +++ b/src/graphics/host_gpu/renderer/dlss.cpp
-@@ -3,6 +3,7 @@
+@@ -5,6 +5,7 @@
  #include "graphics/host_gpu/renderer/upscalerViewCache.h"
  #include "graphics/host_gpu/renderer/frameGen.h"
  #include "graphics/host_gpu/renderer/fsr.h"
@@ -51,10 +51,10 @@ index 7f55b66c..3beecca5 100644
  #include "graphics/host_gpu/renderer/upscalerCamera.h"
  #include "graphics/host_gpu/renderer/upscalerStats.h"
 diff --git a/src/graphics/host_gpu/renderer/dlss.h b/src/graphics/host_gpu/renderer/dlss.h
-index ec708e20..35b1961a 100644
+index bd504e0f..c421db50 100644
 --- a/src/graphics/host_gpu/renderer/dlss.h
 +++ b/src/graphics/host_gpu/renderer/dlss.h
-@@ -54,8 +54,10 @@ void ReleaseCachedViews(VkDevice device);
+@@ -55,8 +55,10 @@ void ReleaseCachedViews(VkDevice device);
  // temporal upscale pass (RenderExecutor::TryFsrUpscale, fsr.inc), through the AMD FSR SDK 2.4 runtime
  // (amd_fidelityfx_loader_vk.dll + amd_fidelityfx_upscaler_vk.dll in ASTROHYBRID_FSR_PATH).
  // ASTROHYBRID_FSR_VERSION=auto|4|3|2 (default auto: FSR 4.1.2 where the device supports it, else 3.1.6,
@@ -68,7 +68,7 @@ index ec708e20..35b1961a 100644
  
  [[nodiscard]] bool Requested();
 diff --git a/src/graphics/host_gpu/renderer/fsr.inc b/src/graphics/host_gpu/renderer/fsr.inc
-index fbee33ab..17832304 100644
+index 6db7223b..78091fe4 100644
 --- a/src/graphics/host_gpu/renderer/fsr.inc
 +++ b/src/graphics/host_gpu/renderer/fsr.inc
 @@ -41,6 +41,7 @@ struct FsrState {
@@ -325,6 +325,3 @@ index 00000000..462ab779
 +	}
 +	return 0;
 +}
--- 
-2.56.1.windows.2
-
