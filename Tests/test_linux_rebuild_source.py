@@ -30,7 +30,7 @@ class RebuildSourceTests(unittest.TestCase):
             run = root / "run"
             launcher.make_app0(first, run)
             launcher.make_app0(second, run)
-            self.assertEqual((run / "app0" / "eboot.bin").resolve(), second / "eboot.bin")
+            self.assertEqual((run / "app0" / "eboot.bin").resolve(), (second / "eboot.bin").resolve())
             self.assertFalse((run / "app0" / "obsolete").is_symlink())
             self.assertEqual((run / "app0" / "sce_module" / "module.prx").read_bytes(), b"second")
             self.assertEqual((first / "obsolete").read_bytes(), b"old")

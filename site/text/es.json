@@ -57,15 +57,15 @@
  "needs.rows": [
   ["Sistema", "Windows 10 o Linux, de 64 bits", "Windows 11"],
   ["Procesador", "6 núcleos: Ryzen 5 5600, Core i5-12400", "8 núcleos: Ryzen 7 7700X, Core i7-13700K"],
-  ["Gráfica", "8 GB con Vulkan 1.3: RTX 3060, RX 6600 XT", "GeForce RTX con 12 GB o más"],
+  ["Placa de video", "8 GB con Vulkan 1.3: RTX 3060, RX 6600 XT", "GeForce RTX con 12 GB o más"],
   ["Memoria", "16 GB", "32 GB"],
   ["Disco", "5 GB, además de tu copia", "Lo mismo, en un SSD"]
  ],
  "needs.fine": "El juego tiene que ser PPSA21567, versión 01.019. Otros se aceptan, pero no se probaron. El mínimo viene del proyecto original: aquí solo se pudo medir en una PC.",
  "problems.title": "Problemas conocidos",
  "problems": [
-  "Crash Site de noche, con una partida casi completa, no sostiene 30 FPS con DLAA a 3440 × 1440 en una gráfica de 16 GB. Con DLSS Calidad sí.",
-  "No se pudieron probar gráficas AMD ni Intel, gráficas con menos de 16 GB ni jugar en Linux. Si alguien lo prueba, sirve que cuente cómo le fue.",
+  "Crash Site de noche, con una partida casi completa, no sostiene 30 FPS con DLAA a 3440 × 1440 en una placa de 16 GB. Con DLSS Calidad sí.",
+  "No se pudieron probar placas AMD ni Intel, placas con menos de 16 GB ni jugar en Linux. Si alguien lo prueba, sirve que cuente cómo le fue.",
   "Con la generación de cuadros de NVIDIA, VSync no hace nada y la imagen puede cortarse en franjas horizontales.",
   "Sin preparar los shaders, la primera visita a cada nivel se frena varios segundos.",
   "Uno de los últimos combates cerró el juego una vez en cinco intentos.",

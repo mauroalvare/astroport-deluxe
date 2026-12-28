@@ -30,7 +30,7 @@
   ["HDR", "Nie", "Tak, z własną kalibracją"],
   ["Sceny z czarnymi bokami na szerokich ekranach", "Tak", "Wypełniają ekran"],
   ["Ustawienia szczegółów otoczenia", "Brak", "Dwanaście"],
-  ["Launcher", "Po angielsku", "W dziesięciu językach, także z padem"],
+  ["Launcher", "Po angielsku", "W dziesięciu językach, także z kontrolerem"],
   ["Nowe wersje", "Trzeba nacisnąć przycisk", "Instalują się same"]
  ],
  "pictures.title": "Nagrane w tej wersji",
@@ -74,12 +74,12 @@
  "questions.title": "Pytania",
  "questions": [
   ["Skąd wziąć grę?", "Z własnej konsoli. Ten projekt nie zawiera gry, nie mówi, skąd ją pobrać, i nie odpowiada na pytania o to."],
-  ["Czy to emulator?", "Tylko częściowo. Program gry działa bezpośrednio na procesorze. Tłumaczone jest to, o co prosi konsolę: grafika, dźwięk, pad i pliki."],
+  ["Czy to emulator?", "Tylko częściowo. Program gry działa bezpośrednio na procesorze. Tłumaczone jest to, o co prosi konsolę: grafika, dźwięk, kontroler i pliki."],
   ["Dlaczego limit FPS zaczyna się od 30?", "Bo tyle pozostaje stabilne na 83 z 85 zmierzonych poziomów. Możesz go podnieść lub wyłączyć, a gra zachowa właściwą prędkość."],
   ["Czy sam się aktualizuje?", "Tak. Pobiera nową wersję, gdy używasz launchera, sprawdza ją i instaluje po zamknięciu. Możesz też poprosić, by tylko dawał znać."],
   ["Czy wysyła jakieś dane?", "Nie. Launcher pyta tylko GitHuba, czy jest nowa wersja. Ta strona nie śledzi i nie ładuje niczego z innych stron."],
   ["Czy to dzieło autorów AstroHybrid?", "Nie. To niezależny projekt, który wyrósł z ich pracy i za nią dziękuje. Pierwowzór idzie własną drogą."],
-  ["Które pady działają?", "DualSense, DualShock 4, Xbox, Switch Pro i większość innych, a także klawiatura i mysz. Z DualSense masz też dokładne wibracje, spusty i głośnik."],
+  ["Które kontrolery działają?", "DualSense, DualShock 4, Xbox, Switch Pro i większość innych, a także klawiatura i mysz. Z DualSense masz też dokładne wibracje, spusty i głośnik."],
   ["Coś nie działa. Co robić?", "W launcherze otwórz Instalację i wybierz Zapisz raport. Potem otwórz zgłoszenie na GitHubie i dołącz go. Nie ma w nim danych osobowych."]
  ],
  "credits.title": "Kto to zrobił",

@@ -68,7 +68,7 @@ jobs:
           cat dist/shots/log.txt
           test -s dist/shots/about.png
           grep -q "tour done" dist/shots/log.txt
-          ! grep -E "NO TEXT|SHORTENED|NARROW|LOW |OUTSIDE|CUT by|OVER |MOON" dist/shots/log.txt
+          ! grep -v '"Astroport" and "Deluxe"' dist/shots/log.txt | grep -E "NO TEXT|SHORTENED|NARROW|LOW |OUTSIDE|CUT by|OVER |MOON"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

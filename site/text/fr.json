@@ -1,7 +1,7 @@
 {
  "language": "Français",
  "title": "Astroport Deluxe, un portage PC non officiel d'Astro Bot",
- "description": "Jouez à votre propre copie d'Astro Bot sous Windows ou Linux. Plus rapide qu'AstroHybrid 1.2.41, avec HDR, écrans larges et un lanceur en dix langues.",
+ "description": "Jouez à votre propre copie d'Astro Bot sous Windows ou Linux. Plus rapide qu'AstroHybrid 1.2.41, avec HDR, écrans larges et un launcher en dix langues.",
  "skip": "Aller au contenu",
  "nav.label": "Sections",
  "nav.better": "Ce qui change",
@@ -30,20 +30,20 @@
   ["HDR", "Non", "Oui, avec son propre calibrage"],
   ["Scènes avec des côtés noirs sur écran large", "Oui", "Elles remplissent l'écran"],
   ["Réglages pour le détail du décor", "Aucun", "Douze"],
-  ["Lanceur", "En anglais", "En dix langues, aussi à la manette"],
+  ["Launcher", "En anglais", "En dix langues, aussi à la manette"],
   ["Nouvelles versions", "Il faut appuyer sur un bouton", "Elles s'installent seules"]
  ],
  "pictures.title": "Joué avec cette version",
  "pictures.places": ["Sky Garden", "Hoover", "Carte de la galaxie", "Az-Tech Trail", "Creamy Canyon"],
  "launcher.title": "Chaque option, expliquée",
- "launcher.text": "Le lanceur dit ce que fait chaque option, ce qu'elle coûte et laquelle convient à votre PC. Si le jeu se ferme, il explique ce qui s'est passé et quoi faire. Il s'ouvre dans la langue du PC.",
+ "launcher.text": "Le launcher dit ce que fait chaque option, ce qu'elle coûte et laquelle convient à votre PC. Si le jeu se ferme, il explique ce qui s'est passé et quoi faire. Il s'ouvre dans la langue du PC.",
  "launcher.graphics": "La page Graphismes, avec l'explication d'une option à l'intérieur de l'éclipse",
  "launcher.shaders": "Les shaders en cours de préparation : l'éclipse est la barre de progression",
  "install.title": "Comment l'installer",
  "install.steps": [
   ["Téléchargez et extrayez-le", "Dans un dossier à vous, en dehors de Program Files. Il faut 5 Go libres."],
   ["Ouvrez AstroHybrid.exe", "Windows peut signaler qu'il ne connaît pas le programme, car il n'est pas signé. Choisissez Informations complémentaires, puis Exécuter quand même."],
-  ["Choisissez votre copie du jeu", "Le dossier qui contient eboot.bin, ou un fichier .zar. Le lanceur la vérifie et prépare le jeu en deux minutes environ. Il ne modifie jamais votre copie."],
+  ["Choisissez votre copie du jeu", "Le dossier qui contient eboot.bin, ou un fichier .zar. Le launcher la vérifie et prépare le jeu en deux minutes environ. Il ne modifie jamais votre copie."],
   ["Appuyez sur Jouer", "La première fois, les shaders sont préparés : deux minutes de plus. Ensuite, le jeu s'ouvre en quelques secondes."]
  ],
  "install.from": "Si vous avez déjà AstroHybrid",
@@ -76,11 +76,11 @@
   ["Où trouver le jeu ?", "Sur votre propre console. Ce projet n'inclut pas le jeu, ne dit pas où le télécharger et ne répond pas aux questions à ce sujet."],
   ["Est-ce un émulateur ?", "En partie seulement. Le programme du jeu tourne directement sur votre processeur. Ce qui est traduit, c'est ce qu'il demande à la console : graphismes, son, manette et fichiers."],
   ["Pourquoi la limite de FPS commence-t-elle à 30 ?", "Parce que c'est ce qui reste stable dans 83 des 85 niveaux mesurés. Vous pouvez l'augmenter ou la retirer, et le jeu garde sa bonne vitesse."],
-  ["Se met-il à jour tout seul ?", "Oui. Il télécharge la nouvelle version pendant que vous utilisez le lanceur, la vérifie et l'installe à la fermeture. Vous pouvez aussi lui demander de seulement prévenir."],
-  ["Envoie-t-il des données ?", "Non. Le lanceur demande seulement à GitHub s'il existe une nouvelle version. Cette page n'a pas de traceurs et ne charge rien depuis d'autres sites."],
+  ["Se met-il à jour tout seul ?", "Oui. Il télécharge la nouvelle version pendant que vous utilisez le launcher, la vérifie et l'installe à la fermeture. Vous pouvez aussi lui demander de seulement prévenir."],
+  ["Envoie-t-il des données ?", "Non. Le launcher demande seulement à GitHub s'il existe une nouvelle version. Cette page n'a pas de traceurs et ne charge rien depuis d'autres sites."],
   ["Vient-il des auteurs d'AstroHybrid ?", "Non. C'est un projet indépendant, parti du leur, et qui les en remercie. L'original suit son propre chemin."],
   ["Quelles manettes fonctionnent ?", "DualSense, DualShock 4, Xbox, Switch Pro et presque toutes les autres, ainsi que clavier et souris. Avec une DualSense, vous avez les vibrations fines, les gâchettes et le haut-parleur."],
-  ["Quelque chose ne marche pas. Que faire ?", "Dans le lanceur, ouvrez Installation et choisissez Enregistrer un rapport. Ouvrez ensuite un ticket sur GitHub et joignez-le. Il ne contient pas de données personnelles."]
+  ["Quelque chose ne marche pas. Que faire ?", "Dans le launcher, ouvrez Installation et choisissez Enregistrer un rapport. Ouvrez ensuite un ticket sur GitHub et joignez-le. Il ne contient pas de données personnelles."]
  ],
  "credits.title": "Qui l'a fait",
  "credits.text": "Astroport Deluxe part d'AstroHybrid, d'imnotsharingmyname. Les moteurs sont KytyPS5 et AnyPS5, sous licence GPL-2.0. Cette version contient aussi du travail de LLMLevi, ODevStudio, Randomgamerw, saulob, Majed-allababedi, xXJSONDeruloXx, innateessence, GrimacingSoftly et Xarishark.",
