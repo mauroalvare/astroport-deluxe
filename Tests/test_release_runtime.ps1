@@ -81,7 +81,7 @@ try {
         @{ Name = 'two-runtimes'; Strings = @($current, 'AstroHybridCheatRuntime/5', $stamp); Expect = 'AstroHybridCheatRuntime/5, AstroHybridCheatRuntime/6' },
         @{ Name = 'longer-id'; Strings = @('AstroHybridCheatRuntime/60', $stamp); Expect = 'AstroHybridCheatRuntime/60' },
         @{ Name = 'no-runtime'; Strings = @($stamp); Expect = 'has no cheat runtime' },
-        @{ Name = 'no-record'; Strings = @($current, $stamp); Record = 'none'; Expect = 'is missing: stage kyty_gpu.dll with Tools\hybrid\make_run_hybrid.py' },
+        @{ Name = 'no-record'; Strings = @($current, $stamp); Record = 'none'; Expect = 'is missing: stage the folder that Tools\windows\build.ps1 left' },
         @{ Name = 'not-a-record'; Strings = @($current, $stamp); Record = 'garbage'; Expect = 'is not a Kyty build record' },
         @{ Name = 'record-of-another-dll'; Strings = @($current, $stamp); Change = @{ dllSha256 = ('0' * 64) }; Expect = 'is not the DLL' },
         @{ Name = 'same-length-other-series'; Strings = @($current, $stamp); Change = @{ patchFingerprint = ('1' * 64) }; Expect = 'built from another Source\kyty-hybrid series' },
@@ -117,11 +117,11 @@ try {
     Check ((Get-SourcePatchCount $RepoRoot) -gt 0) 'the sources have a Kyty patch series'
     $release = Get-Content -LiteralPath (Join-Path $RepoRoot 'Tools\release\make_release.ps1') -Raw
     $gate = $release.IndexOf('Get-KytyRuntimeProblems')
-    $copy = $release.IndexOf("foreach (`$f in `$runtime) { Copy-Item")
-    $zip = $release.IndexOf('CreateFromDirectory')
+    $copy = $release.IndexOf("foreach (`$file in `$runtime) { Copy-Item")
+    $zip = $release.IndexOf('[IO.Compression.ZipFile]::Open(')
     Check ($release.Contains("kyty_runtime_check.ps1") -and $gate -gt $copy -and $copy -ge 0 -and $gate -lt $zip) 'make_release.ps1 checks the staged kyty_gpu.dll before it zips'
     Check ($release.Contains("Join-Path `$src '.astrobot-kyty.json'") -and -not $release.Contains("'.astrobot-kyty.json' `$run")) 'make_release.ps1 reads the build record beside the source DLL and does not pack it'
-    Check ($release -match '\[string\]\$AllowStaleRuntime' -and $release.Contains('$AllowStaleRuntime.ToLowerInvariant() -ne $stagedSha')) '-AllowStaleRuntime accepts only the DLL whose SHA-256 it names'
+    Check ($release -match '\[string\]\$AllowStaleRuntime' -and $release.Contains('$AllowStaleRuntime.ToLowerInvariant() -ne $sha')) '-AllowStaleRuntime accepts only the DLL whose SHA-256 it names'
 
     Write-Host '==> Build record production'
     function Invoke-Git([string]$Dir, [string[]]$Arguments) {
@@ -249,78 +249,10 @@ try {
     Check ((@(Get-KytyRuntimeProblems $goodDll $other $goodRecord) -join '') -match 'another Source.kyty-hybrid series') 'a current DLL with the record of another series of the same size is refused'
     Check (@(Get-KytyRuntimeProblems $goodDll $kroot $goodRecord).Count -eq 0) 'the same DLL and record pass against their own series'
 
-    Write-Host '==> Staging kyty_gpu.dll with its record'
-    $python = (Get-Command python -ErrorAction Stop).Source
-    $probe = Join-Path $fx 'stage_probe.py'
-    Write-Lf $probe @'
-import pathlib, sys
-sys.path.insert(0, sys.argv[1])
-import make_run_hybrid as m
-if sys.argv[2] == "stage":
-    m.stage_kyty_runtime(sys.argv[3], sys.argv[4])
-else:
-    print(m.select_kyty_gpu(sys.argv[3], {"pgo": pathlib.Path(sys.argv[4]), "plain": pathlib.Path(sys.argv[5])}))
-'@
-    $hybridTools = Join-Path $RepoRoot 'Tools\hybrid'
-    function Invoke-Probe([string[]]$Arguments) {
-        $ErrorActionPreference = 'Continue'
-        $output = & $python -I $probe $hybridTools @Arguments 2>&1 | ForEach-Object { "$_" }
-        return @{ Code = $LASTEXITCODE; Output = ($output -join "`n") }
-    }
-    function New-BuildDir([string]$Name, [string]$Marker, [bool]$WithRecord = $true) {
-        $dir = Join-Path $fx $Name
-        New-Item -ItemType Directory -Force $dir | Out-Null
-        New-FakeDll (Join-Path $dir 'kyty_gpu.dll') @('AstroHybridCheatRuntime/6', $Marker)
-        Set-Content -LiteralPath (Join-Path $dir 'kyty_gpu.pdb') -Value $Marker
-        if ($WithRecord) {
-            [ordered]@{ dllSha256 = (Get-FileHash -LiteralPath (Join-Path $dir 'kyty_gpu.dll') -Algorithm SHA256).Hash.ToLowerInvariant(); runtimeId = 'AstroHybridCheatRuntime/6' } |
-                ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir $KytyBuildRecordName)
-        }
-        return $dir
-    }
-    function Get-Selected($Result) { return $Result.Output.Trim().Replace([char]47, [char]92) }
+    Write-Host '==> Official flows'
     function Get-DirState([string]$Dir) {
         return (Get-ChildItem -LiteralPath $Dir -File -Force | Sort-Object Name | ForEach-Object { "$($_.Name)=$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" }) -join ';'
     }
-    $pgo = New-BuildDir 'build-pgo' 'pgo'
-    $pgoState = Get-DirState $pgo
-    $result = Invoke-Probe @('stage', $pgo, $pgo)
-    Check ($result.Code -eq 0 -and (Get-DirState $pgo) -eq $pgoState) 'staging a folder onto itself verifies it and keeps its record'
-    $plain = New-BuildDir 'build-plain' 'plain'
-    $target = Join-Path $fx 'run-hybrid'
-    New-Item -ItemType Directory -Force $target | Out-Null
-    $result = Invoke-Probe @('stage', $pgo, $target)
-    Check ($result.Code -eq 0 -and (Get-DirState $target) -eq (Get-DirState $pgo)) "staging copies the DLL, PDB and record from one build folder$(if ($result.Code) { ': ' + $result.Output })"
-    $staged = Get-Content -LiteralPath (Join-Path $target $KytyBuildRecordName) -Raw | ConvertFrom-Json
-    Check ($staged.dllSha256 -eq (Get-FileHash -LiteralPath (Join-Path $target 'kyty_gpu.dll') -Algorithm SHA256).Hash.ToLowerInvariant()) 'the staged record names the staged DLL'
-
-    $result = Invoke-Probe @('stage', $plain, $target)
-    Check ($result.Code -eq 0 -and (Get-DirState $target) -eq (Get-DirState $plain)) 'replacing the runtime replaces its record with it'
-
-    $mixed = New-BuildDir 'build-mixed' 'plain-dll'
-    Copy-Item -LiteralPath (Join-Path $pgo $KytyBuildRecordName) -Destination (Join-Path $mixed $KytyBuildRecordName) -Force
-    $before = Get-DirState $target
-    $result = Invoke-Probe @('stage', $mixed, $target)
-    Check ($result.Code -ne 0 -and $result.Output -match 'is not the DLL' -and (Get-DirState $target) -eq $before) 'a DLL with the record of another build is refused and the staged runtime is untouched'
-    $none = New-BuildDir 'build-norecord' 'none' $false
-    $result = Invoke-Probe @('stage', $none, $target)
-    Check ($result.Code -ne 0 -and $result.Output -match 'is missing' -and (Get-DirState $target) -eq $before) 'a DLL without a record is refused and the staged runtime is untouched'
-    $garbage = New-BuildDir 'build-garbage' 'garbage' $false
-    Set-Content -LiteralPath (Join-Path $garbage $KytyBuildRecordName) -Value 'not json'
-    $result = Invoke-Probe @('stage', $garbage, $target)
-    Check ($result.Code -ne 0 -and $result.Output -match 'not a Kyty build record' -and (Get-DirState $target) -eq $before) 'an invalid record is refused and the staged runtime is untouched'
-
-    $result = Invoke-Probe @('select', 'pgo', $pgo, $plain)
-    Check ((Get-Selected $result) -eq $pgo) 'the PGO build is selected when it exists'
-    $result = Invoke-Probe @('select', 'pgo', (Join-Path $fx 'build-absent'), $plain)
-    Check ((Get-Selected $result) -eq $plain) 'the plain build is used when no PGO DLL exists'
-    $result = Invoke-Probe @('select', 'plain', $pgo, $plain)
-    Check ((Get-Selected $result) -eq $plain) 'the plain build can be chosen'
-    $brokenPgo = New-BuildDir 'build-pgo-broken' 'pgo-broken' $false
-    $result = Invoke-Probe @('stage', $brokenPgo, $target)
-    Check ($result.Code -ne 0 -and (Get-DirState $target) -eq $before) 'a PGO build without a valid record does not fall back to another runtime'
-
-    Write-Host '==> Official flows'
     $cli = Join-Path $RepoRoot 'Tools\hybrid\record_kyty_build.ps1'
     $cliOut = Join-Path $fx 'cli-out'
     New-Item -ItemType Directory -Force $cliOut | Out-Null
@@ -330,16 +262,11 @@ else:
     $cliText = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $cli -Command Begin -Source $ksrc -Out $cliOut 2>&1
     Check ($LASTEXITCODE -ne 0 -and (Get-DirState $cliOut) -eq $cliBefore) 'the build wrapper refuses a source that is not the pinned commit plus the series and clears nothing'
     $ErrorActionPreference = 'Stop'
-    $cmd = Get-Content -LiteralPath (Join-Path $RepoRoot 'Tools\hybrid\build-kyty-pgo.cmd') -Raw
-    $begin = $cmd.IndexOf('-Command Begin'); $build = $cmd.IndexOf('cmake --build'); $link = $cmd.IndexOf('build_kyty_gpu.py"'); $finish = $cmd.IndexOf('-Command Finish')
-    Check ($begin -ge 0 -and $begin -lt $build -and $build -lt $link -and $link -lt $finish) 'build-kyty-pgo.cmd verifies the source, builds, links, then writes the record'
-    $v3 = Get-Content -LiteralPath (Join-Path $RepoRoot 'Tools\hybrid\build_gpu_v3.cmd') -Raw
-    $begin = $v3.IndexOf('-Command Begin'); $build = $v3.IndexOf('cmake --build'); $link = $v3.IndexOf('build_kyty_gpu.py"'); $finish = $v3.IndexOf('-Command Finish'); $deploy = $v3.IndexOf('--stage-runtime')
-    Check ($begin -ge 0 -and $begin -lt $build -and $build -lt $link -and $link -lt $finish -and $finish -lt $deploy) 'build_gpu_v3.cmd records the build and deploys DLL and record together'
-    $stageText = Get-Content -LiteralPath (Join-Path $RepoRoot 'Tools\hybrid\make_run_hybrid.py') -Raw
-    Check ($stageText.Contains('stage_kyty_runtime(KYTY_GPU, HYBRID)')) 'make_run_hybrid.py stages the runtime through the record check'
-    foreach ($official in 'Tools\release\make_release.ps1', 'Tools\release\kyty_runtime_check.ps1', 'Tools\hybrid\kyty_build_record.ps1', 'Tools\hybrid\record_kyty_build.ps1',
-                          'Tools\hybrid\make_run_hybrid.py', 'Tools\hybrid\build-kyty-pgo.cmd') {
+    $cmd = Get-Content -LiteralPath (Join-Path $RepoRoot 'Tools\windows\build.ps1') -Raw
+    $begin = $cmd.IndexOf("'Begin'"); $build = $cmd.IndexOf("'kyty_emulator'"); $link = $cmd.IndexOf('build_kyty_gpu.py'); $finish = $cmd.IndexOf("'Finish'")
+    Check ($begin -ge 0 -and $begin -lt $build -and $build -lt $link -and $link -lt $finish) 'build.ps1 verifies the source, builds, links, then writes the record'
+    foreach ($official in 'Tools\release\make_release.ps1', 'Tools\release\stage_runtime.ps1', 'Tools\release\kyty_runtime_check.ps1', 'Tools\hybrid\kyty_build_record.ps1',
+                          'Tools\hybrid\record_kyty_build.ps1', 'Tools\windows\build.ps1') {
         $text = Get-Content -LiteralPath (Join-Path $RepoRoot $official) -Raw
         Check ($text -notmatch '(?<![A-Za-z-])work[\\/]') "$official does not depend on the local work folder"
     }

@@ -61,7 +61,7 @@ public static partial class Options
         return new Option
         {
             Id = "cheat-" + c.Key, Room = Room.Game, Group = Cheats, Kind = toggle ? Kind.Switch : Kind.Picker, Name = c.Name, Line = c.Line,
-            Detail = () => new($"{c.Line} F10 also changes it while you play, only for that session."),
+            Detail = c.Id == CheatId.UnlockAllLevels ? null : () => new($"{c.Line} F10 also changes it while you play, only for that session."),
             Also = "cheat " + info.Label, Closed = s => CheatClosed(s, c.Id),
             Values = toggle ? null : _ => info.Choices.Select(x => x.Value).ToArray(),
             Choices = toggle ? null : _ => info.Choices.Select(x => new Choice(CheatWord(c.Id, x))).ToArray(),

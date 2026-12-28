@@ -47,7 +47,7 @@ function Get-KytyRuntimeProblems([string]$Dll, [string]$Root, [string]$Record) {
     }
 
     if (-not (Test-Path -LiteralPath $Record -PathType Leaf)) {
-        $problems.Add("$Record is missing: stage kyty_gpu.dll with Tools\hybrid\make_run_hybrid.py from the build folder that holds both")
+        $problems.Add("$Record is missing: stage the folder that Tools\windows\build.ps1 left, which has both")
         return $problems.ToArray()
     }
     try { $built = Get-Content -LiteralPath $Record -Raw | ConvertFrom-Json }

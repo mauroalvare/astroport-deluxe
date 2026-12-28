@@ -147,14 +147,4 @@ namespace AstroHybrid.App.Models
         public string? ValidationError { get; set; }
         public long InstallSizeBytes { get; set; }
     }
-
-    public class SetupStep
-    {
-        public string Name { get; set; } = "";
-        public string Description { get; set; } = "";
-        public bool IsComplete { get; set; } = false;
-        public bool HasError { get; set; } = false;
-        public string? ErrorMessage { get; set; }
-        public int ProgressPercent { get; set; } = 0;
-    }
 }

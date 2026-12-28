@@ -14,22 +14,13 @@ namespace AstroHybrid.App.Services
     {
         private readonly string _rootDirectory;
         private readonly SettingsManager _settingsManager;
-        private readonly GameValidator _gameValidator;
-        private readonly BuildManager _buildManager;
 
-        public event Action<string>? StatusChanged;
         public event Action<int>? ProgressChanged;
 
         public InstallationManager(string rootDirectory, SettingsManager? settingsManager = null)
         {
             _rootDirectory = rootDirectory;
             _settingsManager = settingsManager ?? new SettingsManager(rootDirectory);
-            _gameValidator = new GameValidator();
-            _buildManager = new BuildManager(rootDirectory);
-
-            _buildManager.ProgressChanged += msg => StatusChanged?.Invoke(msg);
-            _buildManager.ProgressPercentChanged += pct => ProgressChanged?.Invoke(pct);
-            _buildManager.ErrorOccurred += err => StatusChanged?.Invoke($"Error: {err}");
         }
 
         public async Task<InstallationState> GetInstallationStateAsync()
@@ -261,35 +252,6 @@ namespace AstroHybrid.App.Services
             catch (UnauthorizedAccessException) { return false; }
         }
 
-        public async Task<bool> InstallAsync(string gameDumpPath, IProgress<SetupStep>? progress = null)
-        {
-            // Validate game dump first
-            var gameInfo = await _gameValidator.ValidateGameDumpAsync(gameDumpPath);
-            if (!gameInfo.IsValid)
-            {
-                throw new InvalidOperationException(gameInfo.ValidationError ?? "Invalid game dump");
-            }
-
-            // Save game dump path to settings
-            var settings = _settingsManager.Load();
-            settings.GameDumpPath = gameDumpPath;
-            settings.GameVersion = gameInfo.Version;
-            settings.GameTitleId = gameInfo.TitleId;
-            _settingsManager.Save(settings);
-
-            // Run the build
-            var success = await _buildManager.BuildRunHybridAsync(gameDumpPath, progress);
-
-            if (success)
-            {
-                settings.FirstRunComplete = true;
-                _settingsManager.Save(settings);
-                TryCreateDesktopLauncherShortcut(_rootDirectory);
-            }
-
-            return success;
-        }
-
         public static void TryCreateDesktopLauncherShortcut(string rootDirectory)
         {
             try
@@ -322,10 +284,9 @@ namespace AstroHybrid.App.Services
         public Task<GameFeatures> SetupAsync(string copy, IProgress<(int Percent, string Message)>? progress = null) =>
             new GameSetup(_rootDirectory).RunAsync(copy, progress);
 
-        // Release installs rerun the setup on the saved dump (it rebuilds the game files and app0 only and
-        // never touches the runtime that came with the download). A development install (no tools\relinker.exe)
-        // is rebuilt with Tools\hybrid\make_run_hybrid.py by hand: the generic build would replace its files.
-        public async Task<bool> RepairAsync(IProgress<SetupStep>? progress = null)
+        // Runs the setup again on the saved copy of the game: it rebuilds the game files and app0, and never touches the
+        // runtime that came with the download.
+        public async Task<bool> RepairAsync()
         {
             var settings = _settingsManager.Load();
             if (!GameSource.Exists(settings.GameDumpPath))
@@ -333,15 +294,7 @@ namespace AstroHybrid.App.Services
                 throw new InvalidOperationException("The saved game dump folder or ZArchive is missing. Select its current location and retry repair.");
             }
             var setup = new GameSetup(_rootDirectory);
-            if (!setup.IsReleaseLayout)
-            {
-                throw new InvalidOperationException("This is a development install: rebuild it with Tools\\hybrid\\make_run_hybrid.py.");
-            }
-            var report = new Progress<(int Percent, string Message)>(p =>
-            {
-                StatusChanged?.Invoke(p.Message);
-                ProgressChanged?.Invoke(p.Percent);
-            });
+            var report = new Progress<(int Percent, string Message)>(p => ProgressChanged?.Invoke(p.Percent));
             var features = await setup.RunAsync(settings.GameDumpPath!, report);
             settings.GameVersion = features.Version;
             settings.GameTitleId = features.TitleId;
@@ -352,7 +305,7 @@ namespace AstroHybrid.App.Services
 
         // Full rebuild: clears stale generated executables, shader/pipeline caches, and temporary setup files
         // while keeping user saves (_sd_mem, _sd, _trophy) and mods untouched, then reruns setup (#406).
-        public async Task<bool> RebuildAsync(IProgress<SetupStep>? progress = null)
+        public async Task<bool> RebuildAsync()
         {
             var installPath = Path.Combine(_rootDirectory, "Build", "RunHybrid");
             await Task.Run(() =>
@@ -360,7 +313,7 @@ namespace AstroHybrid.App.Services
                 EnsureGameNotRunning(installPath);
                 ClearStaleBuildArtifacts(installPath);
             });
-            return await RepairAsync(progress);
+            return await RepairAsync();
         }
 
         internal static void ClearStaleBuildArtifacts(string installPath)

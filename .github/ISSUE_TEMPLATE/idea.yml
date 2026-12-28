@@ -1,0 +1,15 @@
+name: An idea
+description: Something new, or something that could be better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Say what you want to be able to do, rather than how it should be done.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you manage now?

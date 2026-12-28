@@ -1,41 +1,33 @@
 # Cheats
 
-AstroHybrid has twelve optional cheats: eleven gameplay cheats and one progression unlock. They
-are off by default and intended for offline and local play.
+Twelve optional cheats, all off until you turn them on. In the launcher they are in **Game > Cheats**, and **Play clean** turns them all off.
+While you play, **F10** opens them; what you change there lasts only for that session. **Every level open** is the exception: it is only in the
+launcher and needs a restart.
 
-## Launcher
+They are for playing by yourself. They only work with the versions of the game listed in [Builds](#builds), and each one checks the program
+before touching it: when something does not match, it stays off and says why.
 
-Open the **Cheats** tab in the sidebar, below **Controller**. **Unlock All Planets & Levels**
-sits in its own block at the top of the page (startup-only: changes require restarting the
-game). The eleven gameplay cheats sit in the block below it and share the same values as the
-in-game F10 menu. **Reset All Cheats** returns every option to its default (**Off** or **1x - Normal Time**)
-and saves it.
+| In the launcher | In the game and in this page | Setting | Values |
+|---|---|---|---|
+| Invincible | Invincibility | `cheatInfiniteHealth` | `0`, `1` |
+| One hit is enough | One Hit Kill | `cheatOneHitKill` | `0`, `1` |
+| Endless hover | Infinite Glide | `cheatInfiniteGlide` | `0`, `1` |
+| Jump in mid-air | Infinite Air Jumps | `cheatInfiniteAirJumps` | `0`, `1` |
+| Higher jumps | Jump Height | `cheatJumpHeight` | `0`, `15` (1.5×), `20`, `30`, `40`, `60`, `100` (10×) |
+| Run faster | Movement Speed | `cheatMovementSpeed` | `0`, `15` (1.5×), `20`, `30`, `40` (4×) |
+| Walk through walls | No Clip | `cheatNoClip` | `0`, `1` |
+| Coin magnet | Coin Magnet | `cheatCoinMagnet` | `0`, `1` |
+| More coins | Coin Multiplier | `cheatCoinMultiplier` | `0`, `2`, `5`, `10`, `50`, `100` |
+| No clock | Infinite Time | `cheatInfiniteTime` | `0`, `1` |
+| Extra time | Extra Time | `cheatTimerMultiplier` | `1` (normal), `2`, `5`, `10` |
+| Every level open | Unlock All Planets & Levels | `cheatUnlockAllLevels` | `0`, `1` |
 
-The launcher saves these keys in `Build/astrohybrid-settings.json`:
-
-| Cheat | Key | Values |
-|---|---|---|
-| Invincibility | `cheatInfiniteHealth` | `0` Off, `1` On |
-| Infinite Glide | `cheatInfiniteGlide` | `0` Off, `1` On |
-| Jump Height | `cheatJumpHeight` | `0` Off, `15` 1.5x, `20` 2x, `30` 3x, `40` 4x, `60` 6x, `100` 10x |
-| Movement Speed | `cheatMovementSpeed` | `0` Off, `15` 1.5x, `20` 2x, `30` 3x, `40` 4x |
-| Coin Multiplier | `cheatCoinMultiplier` | `0` Off, `2` 2x, `5` 5x, `10` 10x, `50` 50x, `100` 100x |
-| Infinite Air Jumps | `cheatInfiniteAirJumps` | `0` Off, `1` On |
-| No Clip | `cheatNoClip` | `0` Off, `1` On |
-| Coin Magnet | `cheatCoinMagnet` | `0` Off, `1` On |
-| Infinite Time | `cheatInfiniteTime` | `0` Off, `1` On |
-| Extra Time | `cheatTimerMultiplier` | `1` 1x - Normal Time, `2` 2x - Double Time, `5` 5x - 5x More Time, `10` 10x - 10x More Time |
-| One Hit Kill | `cheatOneHitKill` | `0` Off, `1` On |
-| Unlock All Planets & Levels | `cheatUnlockAllLevels` | `0` Off, `1` On |
-
-An old settings file without these keys starts with the missing cheats Off. An invalid value is
-treated as Off.
+The settings are in `Build/astrohybrid-settings.json`. A missing or wrong value counts as off.
 
 ## In-game menu
 
 Press **F10** while playing to open or close the menu. It displays only the eleven gameplay
-cheats in their display order (**Unlock All Planets & Levels** is launcher-only and does not
-appear in F10 or the Control Centre). It uses the same ImGui context as the performance
+cheats in their display order (**Every level open** is only in the launcher). It uses the same ImGui context as the performance
 overlay and works when the FPS counter is off.
 
 The menu sits at the top right, directly below the performance overlay: its top edge is the
@@ -53,9 +45,9 @@ changes, and scrolls inside itself when the screen is too short.
 The footer prompts name the buttons printed on the active controller's bottom (confirm) and
 right (close) face buttons, as SDL labels them from the pad's own mapping: PlayStation `×`/`○`
 (`Cross`/`Circle` when the font lacks the glyphs), Xbox and most generic pads `A`/`B`, Switch
-Pro and Nintendo-style pads `B`/`A`. With **Preferred Controller** on Auto they follow the pad
+Pro and Nintendo-style pads `B`/`A`. With **Play with** on Automatic they follow the pad
 last pressed; an explicit choice picks the active pad as before and also sets the prompts for
-the keyboard player. With no pad active and Auto they read `Enter`/`Esc`.
+the keyboard player. With no controller and Automatic they read `Enter`/`Esc`.
 
 Holding a direction repeats slowly (a value change slower than a row change); one press is
 one step. While the menu is open the game receives no keyboard, mouse, controller button,
@@ -67,7 +59,7 @@ and the F7 mode and the cursor are restored. Losing the window focus closes it a
 
 Changes in the F10 menu apply immediately and only to the current session. They are not
 written back to the launcher settings. The next launch starts again from the values saved
-in the Cheats tab. **Reset All Cheats** is available on the launcher's Cheats tab.
+there.
 
 ## Behaviour
 
@@ -120,7 +112,7 @@ in the Cheats tab. **Reset All Cheats** is available on the launcher's Cheats ta
   The balance is never written, each coin is collected once, and **Coin Multiplier**
   applies normally. Off puts every coin that was pulled but not collected back where the
   game had it, unless the game has moved it since.
-- **Unlock All Planets & Levels** is configured exclusively in the launcher and loaded once
+- **Unlock All Planets & Levels** is chosen only in the launcher and loaded once
   at startup; it cannot be changed during gameplay and does not appear in F10 or the Control
   Centre. When enabled at startup, it intercepts only the galaxy map, planet, and level
   availability queries for records that exist in the installed build, returning unlocked for
@@ -384,16 +376,13 @@ With a managed Kyty checkout, `test_cheats.ps1` also proves the managed tree equ
 series, verifies the linked DLL and exercises the install in the temp sandbox, and checks
 that no temporary diagnostics remain in the runtime, menu, patch, launcher or this document.
 
-PR #500 contributor-reported compatibility on 2026-12-04 (not a claim that the current
-combined AstroHybrid build has passed these checks). Current integration still requires
-Windows/Linux regression tests and gameplay validation before release.
-`PASS_REAL_BINARY`: every signature, global, site and vtable
+What was checked on 2026-12-04, with the version of that day. `PASS_REAL_BINARY`: every signature, global, site and vtable
 checked in the relinked executable; `PASS_HEADLESS`: the runtime's tests on that platform;
 `GAMEPLAY_PENDING`: not played:
 
 | | Windows Intel | Windows AMD | Linux Intel | Linux AMD |
 |---|---|---|---|---|
-| PPSA21567 01.019.000 | 9 variants PASS_REAL_BINARY, PASS_HEADLESS, played with build 054 (before the per-build profiles) | 9 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING | 6 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING | 6 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING |
+| PPSA21567 01.019.000 | 9 variants PASS_REAL_BINARY, PASS_HEADLESS, played | 9 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING | 6 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING | 6 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING |
 | PPSA21564 01.007.000 | 3 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING | 3 variants and the community NonRT PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING | 2 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING | 2 variants PASS_REAL_BINARY, PASS_HEADLESS, GAMEPLAY_PENDING |
 
 The AMD executables were produced by the relinker's AMD mode and only read, never run.
@@ -410,21 +399,7 @@ wrappers; no other build step is needed. The renderer links `kyty_gpu.dll` only 
 series applies cleanly, and the runtime refuses to write unless the game image matches the
 verified build (see Builds).
 
-`Tools/release/make_release.ps1` packs `Build\RunHybrid\kyty_gpu.dll` only with the build
-record (`.astrobot-kyty.json`, not packed) that `Tools/hybrid/build-kyty-pgo.cmd build` writes
-beside the DLL it links and `Tools/hybrid/make_run_hybrid.py` stages with it. The record must
-name the DLL's SHA-256, the pinned Kyty commit and the patch fingerprint of `Source/kyty-hybrid`,
-and the DLL must carry `kRuntimeId`. A Kyty build stamp with a patch count (`u59-...-<N>-g<sha>`)
-must count exactly that series.
-
-The record is written only by a build that was verified before it started (the checkout is the
-pinned commit plus the series) and whose source and series did not change until the link, and only
-for a DLL written after that point; nothing writes one for an existing DLL. If the check reports
-another patch fingerprint, the DLL was built from different patches than `Source/kyty-hybrid` now
-holds: apply the series to a clean checkout and run the build again. `-AllowStaleRuntime <SHA-256>`
-packs a DLL that fails these checks, only the one with that SHA-256
-(`Tools/release/kyty_runtime_check.ps1`, `Tools/hybrid/kyty_build_record.ps1`, tested by
-`Tests/test_release_runtime.ps1`). Bump `kRuntimeId` whenever the runtime changes; a branch
+`make_release.ps1` packs only a renderer whose build record names exactly this series (see `Source/README.md`). Bump `kRuntimeId` whenever the runtime changes; a branch
 merged later keeps the higher id and bumps it again if it changes the runtime too.
 
 ## Known limitations

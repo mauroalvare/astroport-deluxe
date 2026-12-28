@@ -1,15 +1,12 @@
 @echo off
-rem AstroHybrid: AstroBot.exe (AnyPS5 native port) rendering with Kyty's GPU stack (kyty_gpu.dll).
-rem Engine selection: this launcher uses Build\RunHybrid; Run-AstroBot.bat keeps the AnyPS5 renderer
-rem in Build\Run, which is the reliable fallback. Rebuild RunHybrid with
-rem   python -I Tools\hybrid\make_run_hybrid.py
+rem Starts the game: AstroBot.exe (AnyPS5) drawing with Kyty's renderer (kyty_gpu.dll), both in Build\RunHybrid.
+rem The launcher runs this file with the variables of the chosen options; what is not defined gets its default here.
 setlocal
 set "ROOT=%~dp0"
 if not exist "%ROOT%Build\RunHybrid\AstroBot.exe" (
   rem Issue #153: a third-party launcher started the game before AstroHybrid's setup ran.
   echo The game is not set up yet: Build\RunHybrid\AstroBot.exe was not found next to this script.
   echo Open AstroHybrid.exe in this folder and run its setup ^(pick your game dump^) first, then start the game again.
-  echo Developers: python -I Tools\hybrid\make_run_hybrid.py builds it from a source checkout.
   exit /b 1
 )
 set APS5_GPU_ENGINE=kyty
@@ -21,7 +18,7 @@ if not defined ASTROHYBRID_OPT_1 set "ASTROHYBRID_OPT_1=1"
 if not defined ASTROHYBRID_OPT_2 set "ASTROHYBRID_OPT_2=1"
 if not defined KYTY_SUBMIT_MIN_INTERVAL_US set "KYTY_SUBMIT_MIN_INTERVAL_US=500"
 if not defined KYTY_GFX_SLICE_DRAWS set "KYTY_GFX_SLICE_DRAWS=512"
-rem Hang watchdog (A/B 2026-11-07, OVERNIGHT.md): the preset's KYTY_HANG_WATCHDOG=auto turns it on for
+rem Hang watchdog (A/B 2026-11-07): the preset's KYTY_HANG_WATCHDOG=auto turns it on for
 rem RTX 50 GPUs, where it costs the command processor ~1.8 ms per frame in Sky Garden (CP 33.7 -> 31.9 ms).
 rem It only records diagnostics when the game hangs. ASTROHYBRID_HANG_WATCHDOG=1 (or KYTY_HANG_WATCHDOG
 rem set by you) brings it back; set it when reporting a freeze.
@@ -34,7 +31,7 @@ if not defined KYTY_DISPATCH_OVERLAP set KYTY_DISPATCH_OVERLAP=0
 rem int22: publish recurrent GPU-written pages ahead of the next guest write.
 if not defined KYTY_READBACK_EAGER_WRITES set KYTY_READBACK_EAGER_WRITES=1
 if not defined KYTY_READBACK_EAGER_PAGES set KYTY_READBACK_EAGER_PAGES=256
-rem Persistent shader and pipeline cache behaviour (verified 2026-11-08; see OVERNIGHT.md): without the title ID the
+rem Persistent shader and pipeline cache behaviour (verified 2026-11-08): without the title ID the
 rem hybrid never opened Kyty's caches and compiled shaders during play (100-117 ms hitches); with it, no
 rem late compiles and no frame over 80 ms. ASTROHYBRID_SHADER_CACHE=0 turns it off.
 if not defined ASTROHYBRID_CACHE_TITLE_ID if not "%ASTROHYBRID_SHADER_CACHE%"=="0" set ASTROHYBRID_CACHE_TITLE_ID=PPSA21567
@@ -64,18 +61,18 @@ if not defined APS5_SAVEDATA_TRANSFER_FALLBACK set APS5_SAVEDATA_TRANSFER_FALLBA
 rem ASTROHYBRID_MIMALLOC=1 opts into mimalloc. An explicit 0 clears the inherited setting.
 if "%ASTROHYBRID_MIMALLOC%"=="0" set "APS5_MIMALLOC="
 if "%ASTROHYBRID_MIMALLOC%"=="1" set "APS5_MIMALLOC=1"
-rem Motion sensors (2026-11-12, OVERNIGHT.md): the controller's accelerometer and gyroscope reach the game
+rem Motion sensors (2026-11-12): the controller's accelerometer and gyroscope reach the game
 rem (shake and tilt moves); before, the game always read a controller at rest. ASTROHYBRID_PAD_MOTION=0 restores that.
 if not defined ASTROHYBRID_PAD_MOTION set ASTROHYBRID_PAD_MOTION=1
 rem Vibration strength of pads other than a DualSense (Xbox, Switch, generic), as percent of what the game
 rem asks for: ASTROHYBRID_RUMBLE_SCALE=0..200 (default 100). ASTROHYBRID_RUMBLE_SWITCH_FLOOR=n (default 0)
 rem lifts a Switch-type pad's motor to at least n of 255; the launchers pass 96 scaled by the strength, so a
 rem light setting stays light on Joy-Cons and Switch Pro pads (issue #36).
-rem Priority (A/B 2026-11-07, OVERNIGHT.md): the command processor at THREAD_PRIORITY_HIGHEST and the
+rem Priority (A/B 2026-11-07): the command processor at THREAD_PRIORITY_HIGHEST and the
 rem process above normal keep other programs off the reserved CP core. ASTROHYBRID_PRIORITY=normal and
 rem KYTY_CP_PRIORITY=1 restore the previous behaviour.
 if not defined KYTY_CP_PRIORITY set KYTY_CP_PRIORITY=2
-rem Draw-prep helper priority (A/B 2026-11-07 22:33-22:43, OVERNIGHT.md): with other programs running, a
+rem Draw-prep helper priority (A/B 2026-11-07 22:33-22:43): with other programs running, a
 rem helper that holds the CP's next draw was pre-empted and the CP spun 3-4 ms per frame; helpers at the
 rem CP's priority (2) with short spins cut that to 0.4-0.7 ms and CP time by ~1.2 ms per frame.
 rem ASTROHYBRID_DRAW_PREP_TUNING=0 restores the previous helper behaviour.

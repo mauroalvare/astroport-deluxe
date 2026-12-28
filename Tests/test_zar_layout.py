@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("make_run_hybrid", ROOT / "Tools" / "hybrid" / "make_run_hybrid.py")
+SPEC = importlib.util.spec_from_file_location("zar_layout", ROOT / "Tools" / "hybrid" / "zar_layout.py")
 layout = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(layout)
 
@@ -220,23 +220,23 @@ class ZarLayoutTests(unittest.TestCase):
         self.assertEqual([call.args[0][3] for call in run.call_args_list], ["/J", "/D"])
         self.assertTrue(os.path.samefile(game, output / "app0"))
 
-    def test_layout_only_cli_respects_game_dump_environment(self):
+    def test_cli_respects_game_dump_environment(self):
         game = self.dump("env")
         output = self.outputs[0]
         env = os.environ.copy()
         env["ASTROHYBRID_GAME_DUMP"] = str(game)
-        result = subprocess.run([sys.executable, "-I", str(ROOT / "Tools" / "hybrid" / "make_run_hybrid.py"),
-                                 "--layout-only", "--output", str(output)],
+        result = subprocess.run([sys.executable, "-I", str(ROOT / "Tools" / "hybrid" / "zar_layout.py"),
+                                 "--output", str(output)],
                                 capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(os.path.samefile(game, output / "app0"))
         self.assertTrue(os.path.samefile(game / "app0.zar", output / "app0.zar"))
 
-    def test_layout_only_cli_does_not_require_build_dependencies(self):
+    def test_cli_does_not_require_build_dependencies(self):
         game = self.dump("cli")
         output = self.outputs[1]
-        result = subprocess.run([sys.executable, "-I", str(ROOT / "Tools" / "hybrid" / "make_run_hybrid.py"),
-                                 "--layout-only", "--game", str(game), "--output", str(output)],
+        result = subprocess.run([sys.executable, "-I", str(ROOT / "Tools" / "hybrid" / "zar_layout.py"),
+                                 "--game", str(game), "--output", str(output)],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(os.path.samefile(game, output / "app0"))

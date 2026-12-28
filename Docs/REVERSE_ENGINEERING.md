@@ -1,7 +1,7 @@
 # Reverse-engineering findings — Astro Bot PPSA21567
 
 All facts below come from the files in `Game/PPSA21567-app` (content version 01.019.000, SDK 0x09000000,
-requires system 13.20) via `Tools/self_info.py`, `Tools/self2elf.py`, `Tools/dyninfo.py`, and the
+requires system 13.20) via `Tools/research/self_info.py`, `Tools/research/self2elf.py`, `Tools/research/dyninfo.py`, and the
 AnyPS5 runtime logs. Inferences are marked as such.
 
 ## Package contents

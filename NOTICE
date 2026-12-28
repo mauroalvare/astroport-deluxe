@@ -1,19 +1,45 @@
-AstroHybrid — Astro Bot (PPSA21567) Native PC Port
-Copyright (c) 2026 imnotsharingmyname
+Astroport Deluxe - an unofficial PC port of Astro Bot (PPSA21567)
+https://github.com/mauroalvare/astroport-deluxe
 
-Official repository:
-https://github.com/imnotsharingmyname/pcportastrobot
+Astroport Deluxe is based on AstroHybrid 1.2.41, by imnotsharingmyname and its
+contributors. The notice of that project, which has to be kept:
 
-If you fork, modify, or redistribute builds or source code derived from this
-project, please retain this notice and clearly credit the original repository
-(imnotsharingmyname/pcportastrobot) in your README and release notes.
+    AstroHybrid - Astro Bot (PPSA21567) Native PC Port
+    Copyright (c) 2026 imnotsharingmyname
 
-Community contributors:
-- @mlmarcus (AMD FSR Frame Generation, Switch gyro zero-rate offset fix)
-- @LeungZ9 (ZArchive app0.zar dump support)
+    Official repository:
+    https://github.com/imnotsharingmyname/pcportastrobot
 
-Third-party assets:
-- Cheats tab icon: "Star Alt 1" from SVG Repo (https://www.svgrepo.com/svg/532289/star-alt-1), CC0.
+    If you fork, modify, or redistribute builds or source code derived from this
+    project, please retain this notice and clearly credit the original repository
+    (imnotsharingmyname/pcportastrobot) in your README and release notes.
+
+    Community contributors:
+    - @mlmarcus (AMD FSR Frame Generation, Switch gyro zero-rate offset fix)
+    - @LeungZ9 (ZArchive app0.zar dump support)
+
+The engines, both under the GNU General Public License, version 2:
+- KytyPS5 (https://github.com/Jetsku/KytyPS5), the renderer
+- AnyPS5 (https://github.com/boykopovar/AnyPS5), the system modules
+Source/README.md has the exact source of every program in the download.
+
+Contributions of other people that this version adds to AstroHybrid 1.2.41:
+- LLMLevi: FSR options, AMD frame generation, keeping the shader cache
+- ODevStudio: program cache across driver updates, pipelines, volume of the
+  DualSense speaker
+- Randomgamerw: physics fixes, twelve settings for the detail of the scenery
+- saulob: four cheats
+- Majed-allababedi: Arabic text
+- xXJSONDeruloXx: a crash with many characters on screen
+- innateessence: tools for testing levels
+- GrimacingSoftly: fewer stutters
+- Xarishark: RecompLauncher support
+The history of the repository keeps the author of every change.
+
+Third-party software and fonts keep their own licences, in the folder licenses:
+NVIDIA DLSS, Streamline and Reflex; AMD FidelityFX SDK; Intel XeSS; Avalonia,
+SkiaSharp, HarfBuzz, ANGLE and .NET; ZstdSharp; Noto, Unbounded and Manrope.
 
 Not affiliated with or endorsed by Sony Interactive Entertainment, Team ASOBI,
-NVIDIA, or AMD.
+NVIDIA, AMD, Intel or the original project. Astro Bot and PlayStation are
+trademarks of Sony Interactive Entertainment. No game files are included.

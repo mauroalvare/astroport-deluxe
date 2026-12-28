@@ -30,19 +30,19 @@
   "settings": [
     {
       "id": "preset",
-      "label": "Lighting",
-      "help": "Faster lighting runs smoother; ray-traced lighting looks closer to the PS5 but costs FPS.",
+      "label": "Type of lighting",
+      "help": "Ray tracing is the lighting the game was made with. The fast one looks very similar in most levels and leaves more room for frames.",
       "group": "Graphics",
       "choices": [
-        { "label": "Faster (recommended)", "set": { "lighting": "0" } },
-        { "label": "Ray-traced", "set": { "lighting": "1" } }
+        { "label": "Fast", "set": { "lighting": "0" } },
+        { "label": "Ray tracing", "set": { "lighting": "1" } }
       ],
       "defaults": { "lighting": "0" }
     },
     {
       "id": "resolution",
       "label": "Resolution",
-      "help": "The output size; the window follows it unless Window size is set. 8 GB graphics cards are best at 2560 x 1440 or lower.",
+      "help": "The size of the picture sent to the screen. With an 8 GB card, 2560 x 1440 or lower.",
       "group": "Graphics",
       "choices": [
         { "label": "960 x 540 (540p)", "set": { "size": "10", "ultrawide": "false" } },
@@ -61,22 +61,22 @@
     },
     {
       "id": "fullscreen",
-      "label": "Window mode",
+      "label": "Full screen",
       "group": "Graphics",
       "choices": [
-        { "label": "Fullscreen", "set": { "fullscreen": "true" } },
-        { "label": "Windowed", "set": { "fullscreen": "false" } }
+        { "label": "On", "set": { "fullscreen": "true" } },
+        { "label": "Off", "set": { "fullscreen": "false" } }
       ],
       "defaults": { "fullscreen": "true" }
     },
     {
       "id": "fps",
-      "label": "Frame rate limit",
-      "help": "The game is limited by the processor in heavy levels: 30 FPS gives the steadiest play. Game speed follows real time at any limit.",
+      "label": "FPS limit",
+      "help": "30 is what stays steady almost everywhere. The game runs at its right speed with any limit.",
       "group": "Graphics",
       "when": { "fgmode": "0" },
       "choices": [
-        { "label": "30 FPS (steady)", "set": { "fps": "0" } },
+        { "label": "30 FPS", "set": { "fps": "0" } },
         { "label": "35 FPS", "set": { "fps": "1" } },
         { "label": "45 FPS", "set": { "fps": "2" } },
         { "label": "50 FPS", "set": { "fps": "3" } },
@@ -89,7 +89,7 @@
     {
       "id": "vsync",
       "label": "VSync",
-      "help": "No tearing, a little more input delay. Works with frame generation too.",
+      "help": "Avoids the picture breaking in horizontal strips. NVIDIA frame generation ignores it.",
       "group": "Graphics",
       "choices": [
         { "label": "Off", "set": { "vsync": "false" } },
@@ -100,10 +100,10 @@
     {
       "id": "upscaler",
       "label": "Upscaling",
-      "help": "DLSS needs an NVIDIA RTX card. AMD FSR works on any card (FSR 4 on Radeon RX 6000 and newer, FSR 3.1 elsewhere).",
+      "help": "DLSS needs a GeForce RTX card. FSR works on every card.",
       "group": "Upscaling and frame generation",
       "choices": [
-        { "label": "Game's own", "set": { "upscale": "0", "upscaleAuto": "false" } },
+        { "label": "The game's own", "set": { "upscale": "0", "upscaleAuto": "false" } },
         { "label": "NVIDIA DLSS", "set": { "upscale": "1", "upscaleAuto": "false" } },
         { "label": "AMD FSR", "set": { "upscale": "2", "upscaleAuto": "false" } }
       ],
@@ -118,33 +118,33 @@
         { "label": "Quality", "set": { "dlssQuality": "0" } },
         { "label": "Balanced", "set": { "dlssQuality": "1" } },
         { "label": "Performance", "set": { "dlssQuality": "2" } },
-        { "label": "DLAA (sharpest)", "set": { "dlssQuality": "3" } }
+        { "label": "DLAA", "set": { "dlssQuality": "3" } }
       ],
       "defaults": { "dlssQuality": "0" }
     },
     {
       "id": "framegen",
       "label": "Frame generation",
-      "help": "NVIDIA DLSS Frame Generation: RTX 40 or newer, and DLSS as the upscaler. 3x and 4x need an RTX 50 card.",
+      "help": "Adds invented frames between the real ones. Needs a GeForce RTX 40 or newer and DLSS; 3x and 4x need an RTX 50.",
       "group": "Upscaling and frame generation",
       "when": { "upscale": "1" },
       "choices": [
         { "label": "Off", "set": { "fgmode": "0", "fgAuto": "false" } },
-        { "label": "Dynamic", "set": { "fgmode": "1", "fgAuto": "false" } },
-        { "label": "2x", "set": { "fgmode": "2", "fgAuto": "false" } },
-        { "label": "3x", "set": { "fgmode": "3", "fgAuto": "false" } },
-        { "label": "4x", "set": { "fgmode": "4", "fgAuto": "false" } }
+        { "label": "NVIDIA, dynamic", "set": { "fgmode": "1", "fgAuto": "false" } },
+        { "label": "NVIDIA, fixed 2x", "set": { "fgmode": "2", "fgAuto": "false" } },
+        { "label": "NVIDIA, fixed 3x", "set": { "fgmode": "3", "fgAuto": "false" } },
+        { "label": "NVIDIA, fixed 4x", "set": { "fgmode": "4", "fgAuto": "false" } }
       ],
       "defaults": { "fgmode": "0", "fgAuto": "false" }
     },
     {
       "id": "framegen-target",
-      "label": "Frame generation target",
-      "help": "Frames shown per second with frame generation; the game itself runs at a fraction of it (60 on screen = 30 x2).",
+      "label": "Target on screen",
+      "help": "Counting real and added frames. Keep it at or below the refresh rate of your screen.",
       "group": "Upscaling and frame generation",
       "when": { "upscale": "1" },
       "choices": [
-        { "label": "No limit", "set": { "fgtarget": "0" } },
+        { "label": "No target", "set": { "fgtarget": "0" } },
         { "label": "50 FPS", "set": { "fgtarget": "1" } },
         { "label": "60 FPS", "set": { "fgtarget": "2" } },
         { "label": "90 FPS", "set": { "fgtarget": "3" } },
@@ -156,19 +156,19 @@
     },
     {
       "id": "fsr-framegen",
-      "label": "AMD FSR Frame Generation",
-      "help": "2x frame generation on any graphics card through AMD FSR SDK 2.4 (off while NVIDIA Frame Generation is on).",
+      "label": "Frame generation, AMD FSR 2x",
+      "help": "Works on any card. It does not run while NVIDIA's is on.",
       "group": "Upscaling and frame generation",
       "choices": [
         { "label": "Off", "set": { "fsrfg": "false" } },
-        { "label": "On (2x)", "set": { "fsrfg": "true" } }
+        { "label": "On", "set": { "fsrfg": "true" } }
       ],
       "defaults": { "fsrfg": "false" }
     },
     {
       "id": "reflex",
       "label": "NVIDIA Reflex",
-      "help": "Lower input delay on NVIDIA RTX cards.",
+      "help": "The controls answer sooner on NVIDIA cards.",
       "group": "Upscaling and frame generation",
       "choices": [
         { "label": "Off", "set": { "lowlatency": "false" } },
@@ -178,8 +178,8 @@
     },
     {
       "id": "dualsense-speaker",
-      "label": "DualSense speaker",
-      "help": "Play the game's controller sound effects through the DualSense built-in speaker.",
+      "label": "Controller speaker",
+      "help": "Some sounds come out of the DualSense.",
       "group": "Controls",
       "choices": [
         { "label": "On", "set": { "dsSpeaker": "true" } },
@@ -189,48 +189,48 @@
     },
     {
       "id": "dualsense-speaker-volume",
-      "label": "DualSense speaker volume",
-      "help": "Adjust controller speaker output without changing haptics (0 to 100 percent).",
+      "label": "Speaker volume",
+      "help": "Only the one in the controller, in percent.",
       "group": "Controls",
       "slider": { "key": "dsSpeakerVolume", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
       "defaults": { "dsSpeakerVolume": "100" }
     },
     {
       "id": "trigger-strength",
-      "label": "Adaptive trigger strength",
-      "help": "DualSense adaptive trigger resistance and vibration in percent (0 = off, 100 = game default).",
+      "label": "Trigger resistance",
+      "help": "How hard L2 and R2 push back on a DualSense, in percent.",
       "group": "Controls",
       "slider": { "key": "triggerStrength", "min": 0, "max": 100, "step": 10, "format": "%.0f" },
       "defaults": { "triggerStrength": "100" }
     },
     {
       "id": "vibration",
-      "label": "Vibration strength",
-      "help": "Vibration strength in percent for controller rumble and DualSense haptics. Adaptive trigger resistance has its own setting.",
+      "label": "Vibration",
+      "help": "In percent. 70 feels like the console on most controllers.",
       "group": "Controls",
       "slider": { "key": "rumblepct", "min": 0, "max": 200, "step": 10, "format": "%.0f" },
       "defaults": { "rumblepct": "70" }
     },
     {
       "id": "tilt-toggle",
-      "label": "Right-stick tilt mode",
-      "help": "For non-gyro pads (Xbox/generic): hold View/Back to tilt with the right stick, or press once to toggle.",
+      "label": "Tilt with the right stick",
+      "help": "For controllers without motion sensors: the View button changes the stick from camera to tilt.",
       "group": "Controls",
       "choices": [
-        { "label": "Hold View/Back", "set": { "tiltToggle": "false" } },
-        { "label": "Toggle View/Back", "set": { "tiltToggle": "true" } }
+        { "label": "While held", "set": { "tiltToggle": "false" } },
+        { "label": "Press to change", "set": { "tiltToggle": "true" } }
       ],
       "defaults": { "tiltToggle": "false" }
     },
     {
       "id": "overlay",
-      "label": "Performance overlay",
-      "help": "F2 shows or hides it in game.",
+      "label": "Performance on screen",
+      "help": "F2 shows and hides it while you play.",
       "group": "Advanced",
       "choices": [
         { "label": "Off", "set": { "overlay": "0" } },
-        { "label": "FPS only", "set": { "overlay": "1" } },
-        { "label": "FPS, CPU, GPU and memory", "set": { "overlay": "2" } },
+        { "label": "Only FPS", "set": { "overlay": "1" } },
+        { "label": "Summary", "set": { "overlay": "2" } },
         { "label": "Everything", "set": { "overlay": "3" } }
       ],
       "defaults": { "overlay": "0" }
@@ -238,10 +238,10 @@
     {
       "id": "language",
       "label": "Game language",
-      "help": "Follow Windows automatically or pick a console language.",
+      "help": "Automatic follows the language of the PC.",
       "group": "Advanced",
       "choices": [
-        { "label": "Follow Windows", "set": { "language": "-1" } },
+        { "label": "Automatic", "set": { "language": "-1" } },
         { "label": "English (US)", "set": { "language": "1" } },
         { "label": "English (UK)", "set": { "language": "18" } },
         { "label": "Japanese", "set": { "language": "0" } },
@@ -424,41 +424,41 @@
   },
   "looks": {
     "allowed": false,
-    "reason": "The game runs in a second program (Build\\RunHybrid\\AstroBot.exe) started by AstroHybrid, so ReShade looks don't reach it."
+    "reason": "The game runs in a second program (Build\\RunHybrid\\AstroBot.exe) started by the launcher, so ReShade looks don't reach it."
   },
   "actions": [
-    { "id": "logs", "label": "Logs", "help": "AstroHybrid and game logs to attach to a bug report.", "open": "logs" },
+    { "id": "logs", "label": "Logs", "help": "The logs of the launcher and of the game, to attach to a report.", "open": "logs" },
     { "id": "saves", "label": "Saves", "help": "Your Astro Bot save data folder.", "open": "saves" },
     { "id": "mods", "label": "Mods", "help": "Drop replacement game files here without modifying your dump.", "open": "mods" },
     { "id": "cache", "label": "Shader cache", "help": "Precompiled shaders and pipelines. Clear only if visuals look wrong after an update.", "clear": "game/_PipelineCache" }
   ],
   "exit_codes": {
     "0": "ok",
-    "321": "The graphics card was reset during play (error 321). Update to the latest AstroHybrid; at 4K on an 8 GB card, use 2560 x 1440. If it keeps happening, send the logs from the game's page.",
-    "-1073740791": "The game stopped after a fatal error (0xC0000409). Make sure you are on the latest AstroHybrid and send hybrid-run.err.log + hybrid-run.out.log from the game's page.",
-    "3221226505": "The game stopped after a fatal error (0xC0000409). Make sure you are on the latest AstroHybrid and send hybrid-run.err.log + hybrid-run.out.log from the game's page.",
-    "-1073741819": "Memory access violation (0xC0000005). Update to the latest AstroHybrid, verify your PS5 dump is complete, and send hybrid-run.err.log + hybrid-run.out.log if it repeats.",
-    "3221225477": "Memory access violation (0xC0000005). Update to the latest AstroHybrid, verify your PS5 dump is complete, and send hybrid-run.err.log + hybrid-run.out.log if it repeats.",
-    "-1073741515": "A required DLL is missing (0xC0000135). Reinstall AstroHybrid from RecompLauncher and install the Microsoft Visual C++ 2015-2022 Redistributable (x64).",
-    "3221225781": "A required DLL is missing (0xC0000135). Reinstall AstroHybrid from RecompLauncher and install the Microsoft Visual C++ 2015-2022 Redistributable (x64).",
-    "-1073741511": "A DLL entry point was not found (0xC0000139). Reinstall AstroHybrid cleanly from RecompLauncher and update the Microsoft Visual C++ 2015-2022 Redistributable (x64).",
-    "3221225785": "A DLL entry point was not found (0xC0000139). Reinstall AstroHybrid cleanly from RecompLauncher and update the Microsoft Visual C++ 2015-2022 Redistributable (x64)."
+    "321": "The graphics card was reset during play (error 321). Update to the latest version; at 4K on an 8 GB card, use 2560 x 1440. If it keeps happening, send the logs from the game's page.",
+    "-1073740791": "The game stopped after a fatal error (0xC0000409). Make sure you have the latest version and send hybrid-run.err.log + hybrid-run.out.log from the game's page.",
+    "3221226505": "The game stopped after a fatal error (0xC0000409). Make sure you have the latest version and send hybrid-run.err.log + hybrid-run.out.log from the game's page.",
+    "-1073741819": "Memory access violation (0xC0000005). Update to the latest version, check that your copy of the game is complete, and send hybrid-run.err.log + hybrid-run.out.log if it repeats.",
+    "3221225477": "Memory access violation (0xC0000005). Update to the latest version, check that your copy of the game is complete, and send hybrid-run.err.log + hybrid-run.out.log if it repeats.",
+    "-1073741515": "A required DLL is missing (0xC0000135). Reinstall Astroport Deluxe from RecompLauncher and install the Microsoft Visual C++ 2015-2022 Redistributable (x64).",
+    "3221225781": "A required DLL is missing (0xC0000135). Reinstall Astroport Deluxe from RecompLauncher and install the Microsoft Visual C++ 2015-2022 Redistributable (x64).",
+    "-1073741511": "A DLL entry point was not found (0xC0000139). Reinstall Astroport Deluxe from RecompLauncher and update the Microsoft Visual C++ 2015-2022 Redistributable (x64).",
+    "3221225785": "A DLL entry point was not found (0xC0000139). Reinstall Astroport Deluxe from RecompLauncher and update the Microsoft Visual C++ 2015-2022 Redistributable (x64)."
   },
   "system": {
     "windows": { "version": "10", "graphics": { "vulkan": "1.3" } },
     "linux": { "graphics": { "vulkan": "1.3" } },
     "minimum": {
-      "os": "Windows 10 / 11 (64-bit) or Linux",
-      "cpu": "6-core / 12-thread modern processor with strong single-thread performance (e.g., Ryzen 5 5600 / Core i5-12400; older 6-core CPUs such as Core i5-11400F may dip below 30 FPS in heavy scenes unless using 720p/540p and Stability Mode)",
-      "gpu": "Vulkan 1.3 capable GPU with 8 GB+ VRAM (e.g., RTX 3060 / RX 6600 XT; use Faster lighting and FSR / DLSS / XeSS or 720p/540p on mid-range cards)",
-      "ram": "16 GB (32 GB recommended for smoother shader caching)"
+      "os": "Windows 10 or 11 (64-bit), or Linux",
+      "cpu": "6 cores and 12 threads (Ryzen 5 5600, Core i5-12400)",
+      "gpu": "Vulkan 1.3 and 8 GB of video memory (RTX 3060, RX 6600 XT)",
+      "ram": "16 GB"
     },
     "recommended": {
-      "os": "Windows 10 / 11 (64-bit) or Linux",
-      "cpu": "6-core / 12-thread modern processor capable of holding 30+ native FPS (e.g., Ryzen 5 5600 / Core i5-12400 or better)",
-      "gpu": "NVIDIA RTX 40/50-series (DLSS Frame Generation) or Vulkan 1.3 GPU (AMD FSR Frame Generation, 8 GB+ VRAM)",
-      "ram": "16–32 GB"
+      "os": "Windows 11 (64-bit)",
+      "cpu": "8 cores (Ryzen 7 7700X, Core i7-13700K)",
+      "gpu": "GeForce RTX with 12 GB of video memory or more",
+      "ram": "32 GB"
     },
-    "notes": "Astro Bot is heavily CPU-bound in dense levels because PS5 game logic and graphics command translation run on the CPU. Always let Shader Preparation complete on first launch, use Performance (faster lighting) on mid-range hardware, and lower output resolution (down to 720p or 540p) or enable DLSS / FSR / XeSS if GPU-limited.\nMinimum (30 FPS, 720p–1080p, Faster Lighting). Recommended: 60+ FPS with Frame Generation."
+    "notes": "The processor is what limits the game in the heavy levels. Let the shaders be prepared the first time: without that, the first visit to a level stops for seconds."
   }
 }

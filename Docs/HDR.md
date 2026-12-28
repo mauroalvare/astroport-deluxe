@@ -1,17 +1,20 @@
-# Native HDR (HDR10)
+# HDR
 
-AstroHybrid shows Astro Bot's own HDR10 picture (SMPTE ST 2084 PQ, BT.2020), the picture a PS5 sends to an
+In the launcher: **Graphics > HDR** (Off, Automatic or On), **Calibrate HDR** once, and **Brightness of menus** to taste. HDR has to be on in Windows, and
+its Auto HDR and NVIDIA's RTX HDR off for this game: they would convert the picture twice. The launcher warns about the first two.
+
+## What it is
+
+Astroport Deluxe shows Astro Bot's own HDR10 picture (SMPTE ST 2084 PQ, BT.2020), the picture a PS5 sends to an
 HDR TV. Nothing is expanded from SDR. With HDR off, nothing changes: the launcher sets no variable, Kyty keeps
 its SDR swapchain and its blit, and the game is told the display is SDR, as before.
-
-Spanish user guide: [HDR_ES.md](HDR_ES.md).
 
 ## How the game does HDR
 
 - `sceVideoOutGetOutputStatus` reports `dynamicRange` 2 (HDR) when the title allows HDR and the swapchain is
   HDR10. The game then renders its final picture as PQ BT.2020 into an A2B10G10R10 video-out buffer.
 - The game reads the display's luminance from `sceSystemServiceGetHdrToneMapLuminance` (the PS5's HDR
-  calibration). AstroHybrid's AnyPS5 host answers it with the values Kyty resolved from Windows
+  calibration). The host module answers it with the values Kyty resolved from Windows
   (`KytyGpuGetHostHdr`): peak, full-frame peak and black.
 - Measured in HDR10 captures:
   - The game's scene white is fixed at ~300 nits. Shadows and mid-tones are the SDR picture's light × 300,
@@ -20,7 +23,7 @@ Spanish user guide: [HDR_ES.md](HDR_ES.md).
     small highlights such as the world map's stars go above it (668 nits).
   - The HUD and menus follow the reported peak (pause menu p99 319 nits at peak 390, 486 nits at peak 1000).
 
-## What AstroHybrid does
+## What this port does
 
 - **Kyty** (`presentation/window/hdrPolicy.h`, `hdrOutput.cpp`, `hdrPresent.cpp`):
   - Resolves the mode and the luminance from the environment and from `IDXGIOutput6::GetDesc1` of the output
@@ -37,11 +40,8 @@ Spanish user guide: [HDR_ES.md](HDR_ES.md).
   - Kyty's overlays (performance overlay, control centre, trophy pop-ups) are drawn at paper white.
   - DLSS and DLSS-G (×3) work on the HDR10 swapchain. FSR frame generation is untested in HDR. Frames drawn by
     the HDR pass do not hand FSR the HUD-less copy.
-- **Launcher** (Graphics → HDR):
-  - Automatic / On / Off.
-  - Peak, full-screen peak, paper white and black, with defaults read from DXGI.
-  - A PS5-style calibration screen (`--hdr-calibrate`, D3D11 HDR10 swapchain on the primary display).
-  - Warnings when Windows HDR is off, and when Auto HDR or RTX HDR could apply HDR a second time.
+- **Launcher:** the limits of the screen come from Windows (DXGI), and the calibration lets you set them by eye. The rest of the values are in
+  **Advanced > HDR by hand**.
 
 ## Environment
 
@@ -53,5 +53,5 @@ Spanish user guide: [HDR_ES.md](HDR_ES.md).
 | `KYTY_GPU_HDR_BLACK` | nits; unset = the display's (0 on OLED) |
 | `KYTY_HDR_CAPTURE_DIR` | debugging: `<name>.req` in this folder makes Kyty write the next presented swapchain image to `<name>.bin` |
 
-`Tools/hybrid/hdr_capture.py analyze <bin> --png` reads a capture. It reports nits percentiles, true-black and
+`Tools/research/hdr_capture.py analyze <bin> --png` reads a capture. It reports nits percentiles, true-black and
 clipped area, banding steps, and a tone-mapped preview.

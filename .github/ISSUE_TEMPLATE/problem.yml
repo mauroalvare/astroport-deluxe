@@ -1,0 +1,47 @@
+name: Something does not work
+description: The game closes, looks wrong, runs badly, or the launcher fails.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach files of the game or your save. Look first at the [known problems](https://github.com/mauroalvare/astroport-deluxe#known-problems).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what happened. If it is in a level, which one and where.
+    validations:
+      required: true
+  - type: textarea
+    id: again
+    attributes:
+      label: Does it happen again?
+      placeholder: Always, the first time in each level, one time in ten...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Astroport Deluxe
+      description: In About. Say also whether you updated or installed from scratch.
+      placeholder: 1.0.0, updated from AstroHybrid 1.2.41
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Your PC
+      placeholder: Ryzen 5 5600, RTX 3060 12 GB, 32 GB, Windows 11, driver 621.47
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: In the launcher, Installation > Save a report. Drag the file here. It has no personal data.
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Pictures or video
+      description: Useful when something looks wrong.

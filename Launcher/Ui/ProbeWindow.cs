@@ -84,6 +84,7 @@ internal static class Probe
                         case "end": Session.Current.Journey.End(); break;
                         case "until": await Until(rest, log); break; // until Found|Rest 120
                         case "first": log.Add(First()); break;
+                        case "options": Reference.Write(rest); break;
                         case "quit": File.WriteAllLines(Path.Combine(folder, "log.txt"), log); window.Close(); break;
                     }
                 }

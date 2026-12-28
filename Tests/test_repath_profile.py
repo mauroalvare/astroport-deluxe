@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-PATH = Path(__file__).resolve().parents[1] / "Tools/hybrid/pgo/repath_profile.py"
+PATH = Path(__file__).resolve().parents[1] / "Tools/windows/pgo/repath_profile.py"
 SPEC = importlib.util.spec_from_file_location("repath_profile", PATH)
 REPATH = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(REPATH)

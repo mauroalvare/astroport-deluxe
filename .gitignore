@@ -1,40 +1,24 @@
-# macOS metadata
-.DS_Store
-
 # Game files are copyrighted and huge: never commit
 /Game/
-/Analysis/elf/
-# Third-party checkouts and downloaded toolchains
-/Tools/AnyPS5/
-/Tools/KytyPS5/
-/Tools/shadPS4/
-/Tools/sharpemu/
-/Tools/winlibs/
-/Tools/jdk/
-/Tools/ghidra/
-/Tools/dl/
-/REA/rea/
-/REA/*.backup*
+*.pkg
+*.zar
+*.elf
+
+# What the builds leave, and an installation used from the repository
 /Build/
-/Runtime/
-/Logs/*.log
-/Logs/**/*.log
-/Logs/rea_session.json
-/Logs/stage-*/
-/Logs/*-profile.json
-/Build/elf-input/
-/Tools/KytyPS5-jetsku/
-/Tools/kyty-int21/
-/Tools/renderdoc/
-/Tools/xref_scan.exe
-/.arena/
-/AstroBot Launcher.exe
+/Logs/
+/dist/
+/mods/
 /work/
-/Reddit post/
-__pycache__/
-*.pyc
-# Build output of every .NET project
 bin/
 obj/
-*.user
 TestResults/
+__pycache__/
+*.pyc
+*.user
+
+# Checkouts that Tools/linux makes
+/Tools/AnyPS5/
+/Tools/KytyPS5-jetsku/
+
+.DS_Store

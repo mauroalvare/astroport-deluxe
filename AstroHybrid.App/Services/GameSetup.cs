@@ -66,7 +66,6 @@ namespace AstroHybrid.App.Services
     //  4. the faster-lighting and soft-assert byte patches, found by their bytes with RIP-relative displacements
     //     left open (each must occur exactly once, else the patch is skipped), make AstroBot-NonRT.exe and
     //     AstroBot-NonRT-SoftAssert.exe.
-    // On 01.019.000 this reproduces the development build byte for byte (OVERNIGHT.md 2026-11-13).
     public class GameSetup
     {
         private readonly string _root;
