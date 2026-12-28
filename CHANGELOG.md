@@ -9,6 +9,7 @@ Versions of Astroport Deluxe. What came before is in the
   blamed Windows.
 - The launcher says how much its folder takes also before the game is prepared, instead of 0 B.
 - No extra space at the start of some explanations.
+- The FPS in "What is new" are the ones of the [measurements](Docs/PERFORMANCE.md); some came from an earlier round.
 
 ## 1.0.0
 

@@ -66,8 +66,9 @@ public static class About
         new(title, parts.Select(p => (p.Heading.ToString(), p.Text.ToString())), new Lesson("Astroport Deluxe", Summary));
 
     public static ReadPage News() => Page(new("What is new"),
-        (default, new($"Compared with AstroHybrid {Desktop.BasedOn}. Measured with a Ryzen 7 9700X and an RTX 5070 Ti at 3440 × 1440, with ray tracing, DLAA and no FPS limit.")),
-        (new("Faster"), new("Sky Garden went from 54 to 60 FPS, Hoover from 64 to 90 and the galaxy map from 92 to 108. The lowest moments improved too: from 42 to 49 in Sky Garden.")),
+        ("1.0.1", new("If a file of the launcher is missing, for example because an antivirus took it, the launcher says which one and downloads it again.")),
+        ("1.0.0", new($"Compared with AstroHybrid {Desktop.BasedOn}. Measured with a Ryzen 7 9700X and an RTX 5070 Ti (3.2 GHz) at 3440 × 1440, with ray tracing, DLAA and no FPS limit.")),
+        (new("Faster"), new("Sky Garden went from 53 to 61 FPS, Hoover from 63 to 89 and the galaxy map from 89 to 108. The lowest moments improved too: from 41 to 43 in Sky Garden.")),
         (new("Fewer stops"), new("The shaders are prepared once, in about two minutes, and arriving at Sky Garden stops for 1 second instead of 3.")),
         (new("A new launcher"), new("Made from scratch, in ten languages, with every option explained. It can be used with the mouse, the keyboard or a controller, and it can close the game.")),
         (new("Picture"), new("HDR with its own calibration, no black sides in 21:9 and 32:9, twelve new settings for the detail of the world, and no more lines at the edges or burnt light.")),
