@@ -13,11 +13,10 @@ and a launcher made from scratch. It is an independent project: it has no relati
 
 | | AstroHybrid 1.2.41 | Astroport Deluxe |
 |---|---|---|
-| Sky Garden, average | 54 FPS | **60 FPS** |
-| Hoover, average | 64 FPS | **90 FPS** |
-| Galaxy map, average | 92 FPS | **108 FPS** |
-| Slowest moments in Sky Garden (1 % low) | 42 FPS | **49 FPS** |
-| Reaching Sky Garden for the first time | stops for almost 3 seconds | stops for 1 second |
+| Sky Garden, average | 53 FPS, drawn at 1920 × 1080 | **61 FPS**, drawn at 3440 × 1440 |
+| Hoover, average | 63 FPS, drawn at up to 3840 × 2160 | **89 FPS**, drawn at 3440 × 1440 |
+| Turning the camera in Sky Garden, slowest moments (1 % low) | 35 FPS | **43 FPS** |
+| Arriving at Sky Garden | stops for almost 3 seconds | stops for 1 second the first time, for less than half after that |
 | The volcano at 30 FPS | throws Astro too short to get across | works at any number of FPS |
 | HDR | no | with its own calibration |
 | Scenes with black sides in 21:9 and 32:9 | yes | they fill the screen |
@@ -25,8 +24,10 @@ and a launcher made from scratch. It is an independent project: it has no relati
 | Launcher | in English | in ten languages, also with a controller |
 | New versions | you press a button | they install themselves |
 
-Measured on a Ryzen 7 9700X with a GeForce RTX 5070 Ti at 3440 × 1440, with ray tracing, DLAA and no FPS limit. An average of 60 is not a
-steady 60: the FPS limit starts at 30, which is what held in 83 of the 85 levels measured. [All the numbers](Docs/PERFORMANCE.md).
+Measured on a Ryzen 7 9700X with a GeForce RTX 5070 Ti at 3.2 GHz, set to 3440 × 1440 in both, with ray tracing, DLAA and no FPS limit:
+1.2.41 changes the resolution by itself. With the card at 2.6 GHz the gain is smaller, from 53 to 55 FPS in Sky Garden and from 70 to 75 in
+Hoover. An average of 60 is not a steady 60: the FPS limit starts at 30, which is what held in 83 of the 85 levels measured.
+[All the numbers](Docs/PERFORMANCE.md).
 
 ## Pictures
 

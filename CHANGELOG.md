@@ -6,12 +6,14 @@ Versions of Astroport Deluxe. What came before is in the
 ## 1.0.0
 
 Everything here is compared with AstroHybrid 1.2.41, the version this one starts from. The measurements are from a Ryzen 7 9700X with a
-GeForce RTX 5070 Ti at 3440 × 1440, with ray tracing, DLAA and no FPS limit; the [whole table](Docs/PERFORMANCE.md) has the rest.
+GeForce RTX 5070 Ti at 3.2 GHz, at 3440 × 1440, with ray tracing, DLAA and no FPS limit. The [whole table](Docs/PERFORMANCE.md) has the rest,
+also where the gain is smaller.
 
 ### Faster
-- Sky Garden goes from 54 to 60 FPS, Hoover from 64 to 90 and the galaxy map from 92 to 108, on average.
-- The slowest moments improve too: from 42 to 49 FPS in Sky Garden and from 44 to 60 in Hoover.
-- Arriving at Sky Garden for the first time stops the game for 1 second, not 3.
+- Sky Garden goes from 53 to 61 FPS and Hoover from 63 to 89, on average.
+- The game is always drawn at the resolution you choose. 1.2.41 changed it by itself: it drew Sky Garden at 1920 × 1080, without DLAA, and enlarged it.
+- The slowest moments improve too: from 35 to 43 FPS turning the camera in Sky Garden.
+- Arriving at Sky Garden stops the game for 1 second the first time and for less than half after that, not for almost 3 every time.
 - The shaders are prepared once, in about two minutes, and stay when the launcher is updated. (With work by LLMLevi and ODevStudio.)
 
 ### New launcher

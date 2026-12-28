@@ -16,7 +16,8 @@ HERE = Path(__file__).resolve().parent
 REPO = "https://github.com/mauroalvare/astroport-deluxe"
 LANGUAGES = ["en", "es", "pt", "fr", "de", "it", "pl", "ru", "ja", "zh"]
 # Average FPS of AstroHybrid 1.2.41 and of this version, in the order of "better.places". See Docs/PERFORMANCE.md.
-FPS = [(54, 60), (64, 90), (92, 108)]
+FPS = [(53, 61), (63, 77), (63, 89)]
+MOST = max(max(pair) for pair in FPS)
 SHOTS = ["sky-garden", "hoover", "galaxy", "az-tech", "creamy-canyon"]
 
 
@@ -53,8 +54,8 @@ def page(code: str, words: dict, names: dict, out: dict, site: str, stamp: str) 
         "windows.url": out["windows"]["url"] if out["windows"] else f"{REPO}/releases",
         "linux.link": f'<a class="other" id="linux" href="{out["linux"]["url"]}" data-long="{values["hero.linux"]}">Linux</a>' if out["linux"] else "",
         "bars": "".join(
-            f'<div><h3>{text(place)}</h3><p class="bar" style="--w:{100 * a / 108:.1f}"><i></i><span class="sr">AstroHybrid 1.2.41: </span>{a}</p>'
-            f'<p class="bar new" style="--w:{100 * b / 108:.1f}"><i></i><span class="sr">Astroport Deluxe: </span>{b}</p></div>'
+            f'<div><h3>{text(place)}</h3><p class="bar" style="--w:{100 * a / MOST:.1f}"><i></i><span class="sr">AstroHybrid 1.2.41: </span>{a}</p>'
+            f'<p class="bar new" style="--w:{100 * b / MOST:.1f}"><i></i><span class="sr">Astroport Deluxe: </span>{b}</p></div>'
             for place, (a, b) in zip(words["better.places"], FPS, strict=True)),
         "versus": "".join(map(row, words["versus"])),
         "needs": "".join(f'<tr><th scope="row">{text(a)}</th><td data-l="{values["needs.least"]}">{text(b)}</td><td data-l="{values["needs.better"]}">{text(c)}</td></tr>' for a, b, c in words["needs.rows"]),
