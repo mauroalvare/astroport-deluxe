@@ -107,7 +107,7 @@ public sealed class HomePage : Panel, IPage
 
     private static TextBlock Paragraph(string text, double top = 20)
     {
-        var words = Look.Words(text, 16.5, FontWeight.Medium, Look.Fill(Look.Cream, 0.86), true);
+        var words = Look.Words(text.Replace("C++", "C\u2060+\u2060+"), 16.5, FontWeight.Medium, Look.Fill(Look.Cream, 0.86), true);
         words.LineHeight = 25;
         words.MaxWidth = 430;
         words.HorizontalAlignment = HorizontalAlignment.Left;
@@ -354,6 +354,7 @@ public sealed class HomePage : Panel, IPage
             Remedy.Repair => Major(new Say("Repair"), () => _ = J.RepairAsync(false)),
             Remedy.Rebuild => Major(new Say("Rebuild"), () => _ = J.RepairAsync(true)),
             Remedy.Graphics => Major(new Say("Open Graphics"), () => { J.Rest(); _go(Room.Graphics); }),
+            Remedy.Download => Major(new Say("Download again"), () => _ = J.DownloadAsync()),
             Remedy.EndGame => Major(new Say("Close the game"), J.End),
             Remedy.Again => Major(S.Install.IsInstalled ? new Say("Play again") : new Say("Try again"), () => _ = J.PlayAsync()),
             _ => null,

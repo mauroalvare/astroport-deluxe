@@ -290,6 +290,12 @@ namespace AstroHybrid.App.Services
             ? File.ReadLines(list).Skip(1).Select(l => l.Trim().Replace('\\', '/')).Where(l => l.Length > 0 && !Path.IsPathRooted(l)).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : new HashSet<string>();
 
+        private static readonly string[] Programs = { ".dll", ".exe", ".prx", ".so", ".bin" };
+
+        /// <summary>The programs that came in the package and are no longer in the folder: an antivirus is the usual reason.</summary>
+        public static string[] Missing(string root) =>
+            Listed(Path.Combine(root, ListName)).Where(name => Programs.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase) && !File.Exists(Path.Combine(root, name))).OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+
         /// <summary>After an update: the version it came from, told once. Deletes what the update replaced.</summary>
         public static string? Sweep(string root)
         {

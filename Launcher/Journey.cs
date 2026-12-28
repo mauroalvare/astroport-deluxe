@@ -115,6 +115,23 @@ public sealed partial class Journey
     /// <summary>"01.019.000" without the remark the checker adds.</summary>
     public static string Number(GameInfo info) => info.Version.Split(' ')[0];
 
+    // ---------- The launcher's own files ----------
+
+    /// <summary>Downloads them again when some are gone. The launcher closes, puts them in place and opens again.</summary>
+    public async Task DownloadAsync()
+    {
+        if (Busy) return;
+        var stop = _stop = new CancellationTokenSource();
+        (Progress, Skip) = (0, null);
+        Stop = (new("Cancel"), () => { stop.Cancel(); _s.Updates.Pause(); });
+        Enter(Stage.Working, new("Downloading the files"));
+        Watch(() => (_s.Updates.Part, null, _s.Updates.Downloading ? default : _s.Updates.Line));
+        var ready = await _s.Updates.AgainAsync(stop.Token);
+        if (stop.IsCancellationRequested && !ready) { Rest(); return; }
+        if (ready) { Rest(); _s.Updates.Restart(); return; }
+        Fail(new(new("Files of the launcher are missing"), _s.Updates.Problem.Empty ? new("GitHub did not answer. Check the connection and try again.") : _s.Updates.Problem, Remedy.Download));
+    }
+
     // ---------- Preparing the game ----------
 
     public Task PrepareAsync() => Copy is { } copy
@@ -147,6 +164,7 @@ public sealed partial class Journey
     private async Task BuildAsync(string dump, Say title, Func<IProgress<(int, string)>, Task<GameFeatures>> work, Action<GameFeatures> record)
     {
         if (Busy) return;
+        if (Troubles.Gone(_s.Root) is { } gone) { Fail(gone); return; }
         Stop = Skip = null;
         Progress = 0;
         Enter(Stage.Working, title);

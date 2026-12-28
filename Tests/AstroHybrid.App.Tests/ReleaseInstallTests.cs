@@ -148,6 +148,26 @@ namespace AstroHybrid.App.Tests
         }
 
         [Fact]
+        public async Task ProgramsAnAntivirusTookComeBackWithTheSameVersion()
+        {
+            var package = Zip(Files("1.0.1"));
+            using var http = new HttpClient(new Server(package));
+            var service = new UpdateService(_root, http);
+            await service.PrepareAsync(Info(package));
+            Assert.True(UpdateService.Apply(_root, "1.0.0"));
+            Assert.Empty(UpdateService.Missing(_root));
+            File.Delete(Path.Combine(_root, "library.dll"));
+            File.Delete(Path.Combine(_root, "Build", "RunHybrid", "kyty_gpu.dll"));
+            Assert.Equal(new[] { "Build/RunHybrid/kyty_gpu.dll", "library.dll" }, UpdateService.Missing(_root));
+
+            await service.PrepareAsync(Info(package));
+            Assert.True(UpdateService.Apply(_root, "1.0.1"));
+            Assert.Empty(UpdateService.Missing(_root));
+            Assert.Equal("library 1.0.1", Get("library.dll"));
+            PlayersFilesAreTheSame();
+        }
+
+        [Fact]
         public void ANoteWithoutFilesIsForgotten()
         {
             Put("Build/launcher/update/ready.txt", "1.0.1\n.");

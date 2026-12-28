@@ -7,7 +7,7 @@ using Astroport.Text;
 namespace Astroport;
 
 /// <summary>The one thing that usually solves a problem, offered as a button.</summary>
-public enum Remedy { None, Choose, Repair, Rebuild, Graphics, EndGame, Again }
+public enum Remedy { None, Choose, Repair, Rebuild, Graphics, EndGame, Again, Download }
 
 /// <summary>What went wrong, in the player's words, and what to do. Technical keeps the original text for a report.</summary>
 public sealed record Trouble(Say What, Say Then, Remedy Remedy = Remedy.None, string Technical = "");
@@ -23,6 +23,7 @@ internal static partial class Troubles
         if (OperatingSystem.IsWindows() && GameSetup.DescribeTooLongGameFilePath(s.Root) is { } deep)
             return new(new("The launcher's folder is too deep"),
                 new("Windows does not let the game open paths this long. Close the launcher and move its whole folder to a shorter place, such as C:\\Games."), Technical: deep);
+        if (Gone(s.Root) is { } gone) return gone;
         string? broken;
         try { broken = GameSetup.DescribeBrokenGameLink(s.RunHybrid); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; } // the check failing is not a reason to stop
@@ -32,6 +33,17 @@ internal static partial class Troubles
                 new("Repair puts them in place again. It takes about a minute and keeps your progress."), Remedy.Repair, broken)
             : new(new("Your copy of the game was not found"),
                 new($"It was in {s.Settings.GameDumpPath}. If it is on a disk that is not connected, connect it and press Play again. If it was moved, choose its new place."), Remedy.Choose, broken);
+    }
+
+    /// <summary>The launcher's own files, as they came in the download.</summary>
+    public static Trouble? Gone(string root)
+    {
+        if (!OperatingSystem.IsWindows() || UpdateService.Missing(root) is not { Length: > 0 } missing) return null;
+        var names = string.Join(", ", missing.Take(3).Select(Path.GetFileName)) + (missing.Length > 3 ? "…" : "");
+        Say what = new("Files of the launcher are missing");
+        return UpdateService.IsManagedByRecompLauncher()
+            ? new(what, new($"{names} is not there; the antivirus may have taken it. Allow the launcher's folder and extract the whole download again over it."), Technical: string.Join(", ", missing))
+            : new(what, new($"Not there: {names}. An antivirus may have taken them: allow the launcher's folder first, then download them again. Your progress and settings stay."), Remedy.Download, string.Join(", ", missing));
     }
 
     public static Trouble? Card(HardwareInfo pc)
@@ -158,6 +170,7 @@ internal static partial class Troubles
         switch (unchecked((uint)code))
         {
             case 0xC0000135:
+                if (Gone(Path.GetFullPath(Path.Combine(runHybrid, "..", ".."))) is { } gone) return gone;
                 string[] needed = ["kyty_gpu.dll", "astrohybrid_host.dll", Path.Combine("libs", "libkernel.prx"), Path.Combine("libs", "libc.prx")];
                 var missing = needed.Where(f => !File.Exists(Path.Combine(runHybrid, f))).ToArray();
                 return missing.Length > 0

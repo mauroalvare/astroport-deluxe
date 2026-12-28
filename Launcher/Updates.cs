@@ -36,6 +36,11 @@ public sealed class Updates
         Waiting = UpdateService.Ready(session.Root);
     }
 
+    /// <summary>How much of the download is here, 0 to 1, and what stopped it.</summary>
+    public double Part => _part;
+    public Say Problem => _problem;
+    public bool Downloading => _step == Step.Downloading;
+
     public bool Managed => UpdateService.IsManagedByRecompLauncher();
     /// <summary>A version that can be downloaded.</summary>
     public UpdateInfo? New { get; private set; }
@@ -167,6 +172,23 @@ public sealed class Updates
         if (Waiting == info.Version) Restart();
     }
 
+    /// <summary>The version in use once more, because some of its files are gone. True when it is here, ready to be put in place.</summary>
+    internal async Task<bool> AgainAsync(CancellationToken stop)
+    {
+        _part = 0;
+        while (_step != Step.Rest) await Task.Delay(100, CancellationToken.None);
+        if (Waiting is not null) return true; // a new one brings them too
+        try
+        {
+            var list = await HistoryAsync();
+            if (!stop.IsCancellationRequested && (list.FirstOrDefault(i => i.Version == Desktop.Version) ?? list.FirstOrDefault(i => i.IsNewerThan(Desktop.Version))) is { } info)
+                await InstallAsync(info);
+        }
+        catch (Exception ex) { Log.Write("download again: " + ex.Message); }
+        if (Waiting is null) New = _paused = null;
+        return Waiting is not null;
+    }
+
     /// <summary>The game needs the disk and the connection more.</summary>
     internal void Pause() { if (_step == Step.Downloading) _pause?.Cancel(); }
 
@@ -176,7 +198,7 @@ public sealed class Updates
 
     private static bool s_failed, s_again;
 
-    private void Restart()
+    internal void Restart()
     {
         if (_s.Journey.Busy || _s.Game.IsGameRunning()) { Ask.Tell(new("Not yet"), new("Close the game first.")); return; }
         s_again = true;
@@ -192,7 +214,7 @@ public sealed class Updates
         var again = s_again;
         if (UpdateService.IsManagedByRecompLauncher() || UpdateService.Ready(root) is not { } version) return again;
         // Everything was moved and only this note was left.
-        if (version == Desktop.Version) { UpdateService.Forget(root); return again; }
+        if (version == Desktop.Version && UpdateService.Missing(root).Length == 0) { UpdateService.Forget(root); return again; }
         if (new LauncherService(root).IsGameRunning()) return again;
         _ = AppPath.Executable; // read now: later the file has another place
         var done = UpdateService.Apply(root, Desktop.Version, Log.Write);

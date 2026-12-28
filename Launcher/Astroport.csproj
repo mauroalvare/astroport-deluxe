@@ -6,7 +6,7 @@
     <AssemblyName>AstroHybrid</AssemblyName>
     <RootNamespace>Astroport</RootNamespace>
     <Product>Astroport Deluxe</Product>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>

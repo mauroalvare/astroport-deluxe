@@ -3,8 +3,10 @@
 Versions of Astroport Deluxe. What came before is in the
 [releases of AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot/releases).
 
-## Next version
+## 1.0.1
 
+- When a file of the launcher is missing, for example because an antivirus took it, it says which one and downloads it again. Before, it
+  blamed Windows.
 - The launcher says how much its folder takes also before the game is prepared, instead of 0 B.
 - No extra space at the start of some explanations.
 
