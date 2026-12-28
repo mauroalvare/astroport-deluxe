@@ -171,7 +171,7 @@ public sealed class HomePage : Panel, IPage
             play.Words = empty ? new Say("Set up the game") : new Say("Play");
             state.Text = empty
                 ? new Say("Your copy of the game still has to be prepared. It is done once and takes about three minutes.")
-                : Picture(S.Settings) + " " + S.Shaders switch
+                : Picture(S.Settings) + (Say.Tongue.Tight ? "" : " ") + S.Shaders switch
                 {
                     ShaderState.Missing => new Say("The shaders are prepared before starting: about two minutes, only once."),
                     ShaderState.Ready => new Say("Everything is ready."),
@@ -197,7 +197,8 @@ public sealed class HomePage : Panel, IPage
         if (s.FrameGenMode != 0) limit = new Say("frame generation");
         var with = light && how.Length > 0 ? new Say($" with ray tracing and {how}")
             : light ? new Say(" with ray tracing") : how.Length > 0 ? new Say($" with {how}") : default;
-        return $"{w}\u00a0×\u00a0{h}{(with.Empty ? "" : with.ToString())}, {limit}.";
+        string size = $"{w}\u00a0×\u00a0{h}", extra = with.Empty ? "" : with.ToString();
+        return new Say($"{size}{extra}, {limit}.").ToString();
     }
 
     // ---------- The copy ----------
@@ -264,7 +265,7 @@ public sealed class HomePage : Panel, IPage
                 ? new("Everything here was tested with 01.019. With this one, what does not fit is turned off by itself.") : default;
         var disk = Path.GetPathRoot(Path.GetFullPath(S.Root)) ?? "";
         var text = Paragraph(new Say($"The copy is complete. It is only read, never changed. The game takes 4 GB in {disk}, where {Say.Size(Troubles.FreeSpace(S))} are free."), 16, 470);
-        var shaders = new Segments([new Say("Normal"), new Say("Advanced|shaders")], () => S.Settings.ShaderPrepMode, i => S.Change(s => s.ShaderPrepMode = i), 38, 14.5, 18) { Margin = new Thickness(0, 24, 0, 0) };
+        var shaders = new Segments([new Say("Normal|shaders"), new Say("Advanced|shaders")], () => S.Settings.ShaderPrepMode, i => S.Change(s => s.ShaderPrepMode = i), 38, 14.5, 18) { Margin = new Thickness(0, 24, 0, 0) };
         var line = Small("", 10);
         var go = Major(new Say("Prepare"), () => _ = J.PrepareAsync());
         _first = go;

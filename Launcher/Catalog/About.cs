@@ -80,7 +80,7 @@ public static class About
         (new("Contributions in this version"), new(
             "LLMLevi: faster video memory and pipelines. ODevStudio: vibration and sound of the DualSense, program cache and performance. Randomgamerw: the twelve settings for the detail of the world. saulob: cheats and timer. Majed-allababedi: texts in every language. xXJSONDeruloXx: steadier threads. Xarishark: RecompLauncher. innateessence: level testing tools. GrimacingSoftly: physics research.")),
         (new("Before this version"), new("mlmarcus (AMD frame generation, Switch motion), LeungZ9 (.zar files), GhostRuntime, faycal, Hammanek, Michaelunkai, danzig666, Craig, red-Geck0, moey424, Mücahit Püren, Zacharias Xenakis, WANG Kaixun, Ricardo, Lucas Sandim and Carl Quirion.")),
-        (new("Astroport Deluxe"), new("Mauro Alvarez (mauroalvare), with the help of AI assistants for the code and the tests.")));
+        (new("Astroport Deluxe"), new("mauroalvare, with the help of AI assistants for the code and the tests.")));
 
     public static ReadPage Licences() => Page(new("Licences"),
         (new("AnyPS5 and KytyPS5"), new("GPL-2.0. The exact source of this version, with every change, is linked in its release.")),

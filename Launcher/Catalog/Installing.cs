@@ -45,7 +45,7 @@ public static partial class Options
             Line = new("Done once, so the game does not stutter while you play."),
             Detail = () => new("Normal takes about two minutes and covers almost everything you will see. Advanced adds the rest of the levels: it takes longer, uses more disk and is worth it on a slow processor."),
             Also = "stutter compile cache", Fps = new("Fewer sudden drops"),
-            Choices = _ => [new(new Say("Normal")), new(new Say("Advanced|shaders"))],
+            Choices = _ => [new(new Say("Normal|shaders")), new(new Say("Advanced|shaders"))],
             Read = s => s.ShaderPrepMode, Write = (s, v) => s.ShaderPrepMode = (int)v,
         },
         new()

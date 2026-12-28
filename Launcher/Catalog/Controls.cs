@@ -76,7 +76,7 @@ public static partial class Options
             Name = new("Key for the game menu"),
             Line = new("Vibration, FPS and cheats without leaving the game, and the way out."),
             Also = "control centre center f9 home menu",
-            Choices = _ => CentreKeys.Select(k => new Choice(k switch { "Home" => new Say("Home"), "Insert" => "Insert", _ => k })).ToArray(),
+            Choices = _ => CentreKeys.Select(k => new Choice(k switch { "Home" => new Say("Home|key"), "Insert" => "Insert", _ => k })).ToArray(),
             Read = s => Position(CentreKeys, s.ControlCentreKey), Write = (s, v) => s.ControlCentreKey = CentreKeys[(int)v],
         },
         new()

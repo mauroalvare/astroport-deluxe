@@ -298,12 +298,12 @@ namespace AstroHybrid.App.Services
                 if (!File.Exists(exePath)) return;
                 var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 if (string.IsNullOrEmpty(desktop) || !Directory.Exists(desktop)) return;
-                var lnkPath = Path.Combine(desktop, "AstroHybrid.lnk");
+                var lnkPath = Path.Combine(desktop, "Astroport Deluxe.lnk");
                 var script = $"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnkPath.Replace("'", "''")}');" +
                              $"$s.TargetPath='{exePath.Replace("'", "''")}';" +
                              $"$s.WorkingDirectory='{rootDirectory.Replace("'", "''")}';" +
                              $"$s.IconLocation='{exePath.Replace("'", "''")}';" +
-                             "$s.Description='AstroHybrid - Astro Bot PC Port Launcher';$s.Save()";
+                             "$s.Description='Astroport Deluxe';$s.Save()";
                 var psi = new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = "powershell.exe",

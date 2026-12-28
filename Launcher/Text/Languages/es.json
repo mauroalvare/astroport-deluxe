@@ -42,7 +42,7 @@
  "Before this version": "Antes de esta versión",
  "mlmarcus (AMD frame generation, Switch motion), LeungZ9 (.zar files), GhostRuntime, faycal, Hammanek, Michaelunkai, danzig666, Craig, red-Geck0, moey424, Mücahit Püren, Zacharias Xenakis, WANG Kaixun, Ricardo, Lucas Sandim and Carl Quirion.": "mlmarcus (generación de cuadros de AMD, movimiento de Switch), LeungZ9 (archivos .zar), GhostRuntime, faycal, Hammanek, Michaelunkai, danzig666, Craig, red-Geck0, moey424, Mücahit Püren, Zacharias Xenakis, WANG Kaixun, Ricardo, Lucas Sandim y Carl Quirion.",
  "Astroport Deluxe": "Astroport Deluxe",
- "Mauro Alvarez (mauroalvare), with the help of AI assistants for the code and the tests.": "Mauro Alvarez (mauroalvare), con ayuda de asistentes de IA para el código y las pruebas.",
+ "mauroalvare, with the help of AI assistants for the code and the tests.": "mauroalvare, con ayuda de asistentes de IA para el código y las pruebas.",
  "AnyPS5 and KytyPS5": "AnyPS5 y KytyPS5",
  "GPL-2.0. The exact source of this version, with every change, is linked in its release.": "GPL-2.0. La fuente exacta de esta versión, con todos los cambios, está enlazada en su publicación.",
  "Copyright © 2026 imnotsharingmyname. Its notice travels with this program, in the file NOTICE.": "Copyright © 2026 imnotsharingmyname. Su aviso viaja con este programa, en el archivo NOTICE.",
@@ -93,6 +93,8 @@
  "High can slow down everything else.": "Alta puede volver lento todo lo demás.",
  "Only with other programs open": "Solo con otros programas abiertos",
  "Normal": "Normal",
+ "Normal|shaders": "Normal",
+ "Normal|time": "Normal",
  "Above": "Superior",
  "High": "Alta",
  "Priority of the thread that feeds the card": "Prioridad del hilo que alimenta la placa",
@@ -142,6 +144,7 @@
  "Touchpad": "Panel táctil",
  "Key for the game menu": "Tecla del menú de la partida",
  "Home": "Inicio",
+ "Home|key": "Inicio",
  "Vibration": "Vibración",
  "0 % turns it off.": "Con 0 % se apaga.",
  "The game vibrates with every step, every surface and every blow. 70 % feels like the console on most controllers; above 100 % it is stronger than the original.": "El juego vibra con cada paso, cada superficie y cada golpe. 70 % se siente como en la consola en casi todos los mandos; por encima de 100 % es más fuerte que el original.",
@@ -932,5 +935,7 @@
  "Recommended|pad": "Recomendado",
  "Section|pad": "Sección",
  "Found in this PC": "Encontrada en esta PC",
- "Last played {0}.": "Última partida: {0}."
+ "Last played {0}.": "Última partida: {0}.",
+ "The new version is being put in place. It takes a moment.": "Se está poniendo la versión nueva. Lleva un momento.",
+ "{0}{1}, {2}.": "{0}{1}, {2}."
 }

@@ -53,9 +53,12 @@ public static class Look
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
     };
 
+    /// <summary>The desktop's fonts look thinner than ours at the same weight.</summary>
+    public static FontWeight Heavy(FontWeight weight) => Say.Tongue.Tight ? FontWeight.Bold : weight;
+
     public static TextBlock Title(string text, double size, FontWeight weight = FontWeight.Medium) => new()
     {
-        Text = text, FontFamily = Display, FontSize = size, FontWeight = weight, Foreground = Text, LetterSpacing = -size * 0.02,
+        Text = text, FontFamily = Display, FontSize = size, FontWeight = Heavy(weight), Foreground = Text, LetterSpacing = -size * 0.02,
         TextWrapping = TextWrapping.Wrap, LineHeight = Math.Round(size * 1.16), ClipToBounds = false, // the tails of g and y pass the line
     };
 

@@ -51,7 +51,7 @@ public static partial class Options
     private static Say CheatClosed(Session s, CheatId id) => !s.Loaded || !s.Install.IsInstalled || CheatCatalog.IsSupported(id, s.Settings.GameTitleId, s.Settings.GameVersion) ? default
         : new("Not verified for this version of the game: it works with 01.019.");
 
-    private static Say CheatWord(CheatId id, CheatChoice choice) => id == CheatId.TimerMultiplier && choice.Value == 1 ? new("Normal")
+    private static Say CheatWord(CheatId id, CheatChoice choice) => id == CheatId.TimerMultiplier && choice.Value == 1 ? new("Normal|time")
         : choice.Value == 0 ? new("Off|switch") : (Say)$"{choice.Saved.Replace('.', Text.Say.Tongue.Mark)}×";
 
     private static Option Cheat((CheatId Id, string Key, Say Name, Say Line) c)

@@ -30,7 +30,7 @@ public static partial class Options
     {
         var aspect = AppSettings.GetAspectRatio(size);
         Say line = size == AppSettings.SixteenByTenIndex ? new Say("16:10, with a thin bar above and below")
-            : aspect == 21 ? new Say("21:9 ultrawide") : aspect == 32 ? new Say("32:9 ultrawide") : new Say("16:9");
+            : aspect == 21 ? new Say("21:9 ultrawide") : aspect == 32 ? new Say("32:9 ultrawide") : (Say)"16:9";
         if (HardwareDetector.ResolutionExceedsDisplay(s.Pc, size))
             line = new Say($"{line}. Larger than this screen");
         return new Choice(SizeName(size), line);

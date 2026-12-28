@@ -25,6 +25,8 @@ public sealed record Tongue(string Code, string Name, char Mark, string Thousand
     /// <summary>These are written without spaces between sentences.</summary>
     public bool Tight => Glyphs is not null;
 
+    public string[] Units => Code switch { "fr" => ["o", "Ko", "Mo", "Go", "To"], "ru" => ["Б", "КБ", "МБ", "ГБ", "ТБ"], _ => ["B", "KB", "MB", "GB", "TB"] };
+
     public static Tongue OfThePc { get; } = Named(DesktopLanguage.Name) ?? All[0];
     /// <summary>The chosen one, or the PC's when nothing was chosen.</summary>
     public static Tongue Find(string? code) => Named(code) ?? OfThePc;

@@ -121,6 +121,9 @@ public sealed partial class Journey
             _s.Settings.GameVersion = features.Version;
             _s.Settings.GameTitleId = features.TitleId;
             _s.Settings.FirstRunComplete = true;
+#if !DEBUGSHOTS
+            _ = Task.Run(() => InstallationManager.TryCreateDesktopLauncherShortcut(_s.Root));
+#endif
         })
         : Task.CompletedTask;
 
@@ -176,7 +179,6 @@ public sealed partial class Journey
             Fail(Troubles.Setup(ex, _s));
             return;
         }
-        _ = Task.Run(() => InstallationManager.TryCreateDesktopLauncherShortcut(_s.Root));
         await PassesAsync(share, false);
     }
 

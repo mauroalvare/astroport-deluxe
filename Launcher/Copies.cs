@@ -26,7 +26,7 @@ internal static class Copies
             if (!seen.Add(folder.TrimEnd('\\', '/')) || !Directory.Exists(folder)) continue;
             try
             {
-                if (File.Exists(Path.Combine(folder, "eboot.bin")) && Directory.Exists(Path.Combine(folder, "sce_sys")) && Directory.Exists(Path.Combine(folder, "sce_module")))
+                if (File.Exists(Path.Combine(folder, "eboot.bin")) && new[] { "data", "sce_module", "sce_sys" }.All(part => Directory.Exists(Path.Combine(folder, part))))
                 {
                     if (Ours(folder) || Ours(Path.GetDirectoryName(folder) ?? "")) found.Add(folder);
                     continue;

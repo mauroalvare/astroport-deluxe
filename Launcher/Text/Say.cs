@@ -124,7 +124,7 @@ public readonly struct Say : IEquatable<Say>
     public static string Size(long bytes)
     {
         double value = bytes;
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        var units = Tongue.Units;
         var unit = 0;
         while (value >= 1000 && unit < units.Length - 1) { value /= 1024; unit++; }
         var text = value.ToString(value >= 100 || unit < 2 ? "0" : "0.0", CultureInfo.InvariantCulture);

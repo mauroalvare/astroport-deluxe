@@ -47,7 +47,7 @@ public static class KeysPage
     {
         null => "", "Mouse:Left" => new Say("Left click"), "Mouse:Right" => new Say("Right click"), "Mouse:Middle" => new Say("Wheel"),
         "Mouse:X1" => new Say("Mouse, back"), "Mouse:X2" => new Say("Mouse, forward"), "Space" => new Say("Space"), "Backspace" => new Say("Backspace"),
-        "Delete" => new Say("Delete"), "Home" => new Say("Home"), "End" => new Say("End"), "PageUp" => new Say("Page Up"), "PageDown" => new Say("Page Down"), "CapsLock" => new Say("Caps Lock"),
+        "Delete" => new Say("Delete"), "Home" => new Say("Home|key"), "End" => new Say("End"), "PageUp" => new Say("Page Up"), "PageDown" => new Say("Page Down"), "CapsLock" => new Say("Caps Lock"),
         _ when key.StartsWith("Keypad ", StringComparison.Ordinal) => new Say("Keypad ") + key[7..],
         _ => Keyboard.Display(key),
     };

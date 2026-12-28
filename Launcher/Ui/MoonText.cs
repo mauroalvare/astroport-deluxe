@@ -43,7 +43,7 @@ public sealed class MoonText : Panel
         new Glide(old.Opacity, 0.14, 1, v => old.Opacity = v).To(0, 0, () => Children.Remove(old));
     }
 
-    private static StackPanel Write(Lesson lesson)
+    internal static StackPanel Write(Lesson lesson)
     {
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };
         var title = Look.Title(lesson.Title, 23);

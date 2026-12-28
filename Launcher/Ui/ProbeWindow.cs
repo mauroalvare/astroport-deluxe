@@ -61,6 +61,14 @@ internal static class Probe
                         case "stage": var q = rest.Split(' '); Session.Current.Journey.Pretend(q[0], q.Length > 1 ? double.Parse(q[1], System.Globalization.CultureInfo.InvariantCulture) : 0); break;
                         case "pad": ((Shell)window).Press(Enum.Parse<Input.PadKeys>(rest), true); break;
                         case "missing": log.AddRange(Text.Say.Missing.Select(t => "NO TEXT " + t)); break;
+                        case "fit": log.AddRange(Fit.Problems(window, rest)); break;
+                        case "tour": await Tour((Shell)window, rest, folder, log); break;
+                        case "check": Session.Current.Journey.Check(rest); break;
+                        case "prepare": _ = Session.Current.Journey.PrepareAsync(); break;
+                        case "repair": _ = Session.Current.Journey.RepairAsync(false); break;
+                        case "play": window.Topmost = false; _ = Session.Current.Journey.PlayAsync(); break;
+                        case "end": Session.Current.Journey.End(); break;
+                        case "until": await Until(rest, log); break; // until Found|Rest 120
                         case "first": log.Add(First()); break;
                         case "quit": File.WriteAllLines(Path.Combine(folder, "log.txt"), log); window.Close(); break;
                     }
@@ -68,6 +76,53 @@ internal static class Probe
             }
             catch (Exception ex) { File.WriteAllText(Path.Combine(folder, "log.txt"), ex.ToString()); window.Close(); }
         };
+    }
+
+    /// <summary>Waits for a stage and writes down everything the launcher says meanwhile.</summary>
+    private static async Task Until(string rest, List<string> log)
+    {
+        var parts = rest.Split(' ');
+        var wanted = parts[0].Split('|').Select(Enum.Parse<Stage>).ToArray();
+        var journey = Session.Current.Journey;
+        var clock = Stopwatch.StartNew();
+        var said = "";
+        while (clock.Elapsed.TotalSeconds < double.Parse(parts[1]))
+        {
+            var now = $"{journey.Stage}: {journey.Title.English} / {System.Text.RegularExpressions.Regex.Replace(journey.Line.English, "[0-9.,]+", "#")}";
+            if (now != said) log.Add(FormattableString.Invariant($"{clock.Elapsed.TotalSeconds,6:0.0} s  {journey.Progress,5:P0}  {said = now}"));
+            if (journey.Trouble is { } trouble) { log.Add($"TROUBLE {trouble.What.English} | {trouble.Then.English} | {trouble.Technical}"); if (!wanted.Contains(Stage.Trouble)) return; }
+            if (wanted.Contains(journey.Stage)) return;
+            await Task.Delay(100);
+        }
+        log.Add($"TIMEOUT waiting for {parts[0]}, at {journey.Stage}");
+    }
+
+    /// <summary>Every page and stage in every language ("tour"), or in some ("tour ja zh"), with a picture of each ("tour ja +").</summary>
+    private static async Task Tour(Shell shell, string which, string folder, List<string> log)
+    {
+        var journey = Session.Current.Journey;
+        var pictures = which.Contains('+');
+        var codes = which.Replace("+", "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var tongue in Text.Tongue.All.Where(t => codes.Length == 0 || codes.Contains(t.Code)))
+        {
+            Text.Say.Use(tongue);
+            async Task Look(string name, int wait)
+            {
+                await Task.Delay(wait);
+                log.AddRange(Fit.Problems(shell, tongue.Code + " " + name));
+                if (pictures) Capture(shell, Path.Combine(folder, $"{tongue.Code}-{name}.png"));
+            }
+            foreach (var room in Enum.GetValues<Room>()) { shell.Go(room); await Look(room.ToString(), 650); }
+            log.AddRange(Fit.Lessons(shell.MoonPlace, tongue.Code));
+            shell.Go(Room.Home);
+            foreach (var stage in new[] { "choose", "found", "found 1", "setup 0.4", "shaders 0.55", "opening", "playing", "trouble 0", "trouble 1", "trouble 2", "trouble 3", "trouble 4", "copy", "rest" })
+            {
+                var q = stage.Split(' ');
+                journey.Pretend(q[0], q.Length > 1 ? double.Parse(q[1], System.Globalization.CultureInfo.InvariantCulture) : 0);
+                await Look(stage.Replace(' ', '_'), 650);
+            }
+        }
+        log.Add("tour done");
     }
 
     private static string First()

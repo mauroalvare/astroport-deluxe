@@ -54,12 +54,12 @@ def texts():
     found = {}
     for place in SOURCES:
         for file in sorted(place.rglob("*.cs")) if place.is_dir() else [place]:
-            if {"obj", "bin"} & set(file.parts) or file.name == "ProbeWindow.cs":
+            if {"obj", "bin"} & set(file.parts) or file.name.startswith("Probe"):
                 continue
             source = file.read_text(encoding="utf-8-sig")
             for start in START.finditer(source):
                 text, end = literal(source, start.end())
-                if source[end:].lstrip()[:1] == ")" and re.search("[A-Za-z]{2}|^\\?", text) and "avares:" not in text and not NAMES.fullmatch(text):
+                if source[end:].lstrip()[:1] == ")" and re.search(r"[A-Za-z]{2}|^\?|\}\{", text) and "avares:" not in text and not NAMES.fullmatch(text):
                     found.setdefault(text, f"{file.relative_to(ROOT).as_posix()}:{source.count(chr(10), 0, start.start()) + 1}")
     return found
 

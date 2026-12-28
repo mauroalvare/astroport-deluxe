@@ -356,6 +356,9 @@ public sealed class Shell : Window
         }
     }
 
+#if DEBUGSHOTS
+    internal Size MoonPlace => _moon.Bounds.Size;
+#endif
     internal void Search() => Finder.Open(option => OpenOption(option.Room, option.Id));
 
     internal bool OpenOption(Room room, string id)
