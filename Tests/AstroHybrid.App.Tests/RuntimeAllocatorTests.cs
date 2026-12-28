@@ -6,6 +6,11 @@ using Xunit;
 
 namespace AstroHybrid.App.Tests
 {
+    /// <summary>Tests that change a variable of the whole process: none may run beside another that reads it.</summary>
+    [CollectionDefinition("Environment", DisableParallelization = true)]
+    public sealed class EnvironmentTests { }
+
+    [Collection("Environment")]
     public sealed class RuntimeAllocatorTests : IDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "astrohybrid-alloc-" + Guid.NewGuid().ToString("N"));

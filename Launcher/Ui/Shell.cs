@@ -34,14 +34,33 @@ public sealed class Shell : Window
     private Room _room = Room.Home;
     private IPage? _page, _under;
     private bool _opened;
+    // Below this the text would be hard to read. A screen that Windows already enlarges can go lower.
+    private double _least = 0.84;
+
+    /// <summary>A size that suits the screen: larger on a large one, and never larger than what the taskbar leaves free.</summary>
+    private (double Width, double Height, double LeastWidth, double LeastHeight) Fitting()
+    {
+        if ((Screens.Primary ?? Screens.All.FirstOrDefault()) is not { Scaling: > 0 } screen) return (1320, 790, 1080, 640);
+        var scaling = screen.Scaling;
+        double wide = screen.WorkingArea.Width / scaling, high = screen.WorkingArea.Height / scaling;
+        _least = Math.Clamp(0.84 / Math.Sqrt(scaling), 0.62, 0.84);
+        return Fitting(wide, high);
+    }
+
+    /// <summary>The same, for a free area in the units of the window.</summary>
+    internal static (double Width, double Height, double LeastWidth, double LeastHeight) Fitting(double wide, double high)
+    {
+        // Room for the edges, so that a new window does not look maximized.
+        double height = Math.Clamp(high * 0.74, 790, 1060), width = height * 1.67;
+        return (Math.Floor(Math.Min(width, wide * 0.97)), Math.Floor(Math.Min(height, high * 0.97)), Math.Min(1080, Math.Floor(wide * 0.97)), Math.Min(640, Math.Floor(high * 0.97)));
+    }
 
     public Shell()
     {
         Current = this;
         Title = "Astroport Deluxe";
         Icon = new WindowIcon(AssetLoader.Open(new Uri($"avares://AstroHybrid/Assets/Logo/astroport.{(OperatingSystem.IsWindows() ? "ico" : "png")}")));
-        Width = 1320; Height = 790;
-        MinWidth = 1080; MinHeight = 640;
+        (Width, Height, MinWidth, MinHeight) = Fitting();
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Look.Fill(Look.Night);
         FontFamily = Look.Body;
@@ -176,7 +195,7 @@ public sealed class Shell : Window
 
     protected override Size ArrangeOverride(Size size)
     {
-        var scale = Math.Round(Math.Clamp(Math.Min(size.Width / 1240, size.Height / 740), 0.84, 1.75) * 100) / 100;
+        var scale = Math.Round(Math.Clamp(Math.Min(size.Width / 1240, size.Height / 740), _least, 1.75) * 100) / 100;
         if (Math.Abs(scale - _scale.ScaleX) > 0.001) { _scale.ScaleX = _scale.ScaleY = scale; }
         var result = base.ArrangeOverride(size);
         if (_opened) Frame(true);

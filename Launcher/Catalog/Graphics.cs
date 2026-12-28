@@ -50,7 +50,7 @@ public static partial class Options
     private static readonly (int Value, Say Name, Say Line)[] Models =
     [
         (0, new("Automatic"), new("DLSS picks by quality: K in DLAA, Quality and Balanced, M in Performance.")),
-        (4, "K", new("The best picture according to NVIDIA, and asks more of the card.")),
+        (4, "K", new("The best picture according to NVIDIA.")),
         (3, "J", new("Close to K. May leave less trail behind moving things, with more flicker.")),
         (6, "M", new("The one DLSS uses in Performance.")),
         (5, "L", new("The one DLSS uses in Ultra Performance.")),
@@ -62,8 +62,13 @@ public static partial class Options
         (2, "F", new("Old model NVIDIA no longer recommends.")),
     ];
 
+    /// <summary>What each model takes of a frame, in milliseconds: DLAA at 3440 x 1440 on a GeForce RTX 5070 Ti, the same still
+    /// scene, 28/12/2026. It was timed on the card itself, turning among the four in a single session.</summary>
+    private static readonly Dictionary<int, double> ModelTime = new() { [4] = 1.0, [3] = 1.0, [6] = 3.1, [5] = 3.9 };
+
     private static IEnumerable<(int Value, Say Name, Say Line)> ModelsFor(Session s) =>
-        Models.Concat(OldModels.Where(m => m.Value == s.Settings.DlssPreset));
+        Models.Concat(OldModels.Where(m => m.Value == s.Settings.DlssPreset))
+            .Select(m => ModelTime.TryGetValue(m.Value, out var ms) ? (m.Value, m.Name, new Say($"{m.Line} It takes {ms:0.0} ms of each frame.")) : m);
 
     private const int FsrFrames = 100;
     private static readonly Say NoFsr = new("Its files are missing from this installation.");
@@ -171,8 +176,8 @@ public static partial class Options
             Name = new("DLSS model"),
             Line = new("The neural network that rebuilds the picture."),
             LineNow = s => ModelsFor(s).FirstOrDefault(m => m.Value == s.Settings.DlssPreset).Line,
-            Detail = () => new("NVIDIA ships several and Automatic already uses the right one for each quality. Try another only if something bothers you, such as a trail behind what moves."),
-            Fps = Little, Picture = new("Small differences in motion"), Also = "preset k j l m transformer",
+            Detail = () => new("NVIDIA ships several and Automatic already uses the right one for each quality. Try another only if something bothers you, such as a trail behind what moves. The times are from an RTX 5070 Ti at 3440 × 1440 and change with the card."),
+            Fps = new("M and L lower them"), Picture = new("Small differences in motion"), Also = "preset k j l m transformer",
             Shown = s => s.Settings.Upscale == 1 && s.Pc.SupportsDlss,
             Values = s => ModelsFor(s).Select(m => m.Value).ToArray(),
             Choices = s => ModelsFor(s).Select(m => new Choice(m.Name, m.Line, m.Value == 0)).ToArray(),

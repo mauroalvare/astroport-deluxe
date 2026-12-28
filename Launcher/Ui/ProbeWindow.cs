@@ -72,6 +72,8 @@ internal static class Probe
                         case "act": Options.All.First(o => o.Id == rest).Do!(Session.Current); break;
                         case "stage": var q = rest.Split(' '); Session.Current.Journey.Pretend(q[0], q.Length > 1 ? double.Parse(q[1], System.Globalization.CultureInfo.InvariantCulture) : 0); break;
                         case "pad": ((Shell)window).Press(Enum.Parse<Input.PadKeys>(rest), true); break;
+                        case "lists": await Lists((Shell)window, rest, log); break;
+                        case "walk": await Walk((Shell)window, log); break;
                         case "missing": log.AddRange(Text.Say.Missing.Select(t => "NO TEXT " + t)); break;
                         case "fit": log.AddRange(Fit.Problems(window, rest)); break;
                         case "tour": await Tour((Shell)window, rest, folder, log); break;
@@ -135,6 +137,60 @@ internal static class Probe
             }
         }
         log.Add("tour done");
+    }
+
+    /// <summary>Opens every list of every page, in each language, and looks for texts that do not fit.</summary>
+    private static async Task Lists(Shell shell, string codes, List<string> log)
+    {
+        foreach (var code in codes.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            Text.Say.Use(Text.Tongue.Find(code));
+            var opened = 0;
+            foreach (var room in Enum.GetValues<Room>().Skip(1))
+            {
+                shell.Go(room);
+                await Task.Delay(450);
+                foreach (var option in Options.All.Where(o => o.Room == room && o.Kind == Kind.Picker && o.Shown(Session.Current)).ToArray())
+                {
+                    if (!shell.OpenOption(room, option.Id)) continue;
+                    await Task.Delay(120);
+                    shell.Press(Input.PadKeys.Accept, false);
+                    await Task.Delay(260);
+                    if (Glass.Current?.Top is not PopList) { log.Add($"NO LIST {code} {option.Id}"); continue; }
+                    opened++;
+                    log.AddRange(Fit.Problems(shell, $"{code} list {option.Id}").Where(p => !p.StartsWith("OVER")));
+                    shell.Press(Input.PadKeys.Back, false);
+                    await Task.Delay(230);
+                }
+            }
+            log.Add($"{code}: {opened} lists");
+        }
+    }
+
+    /// <summary>Goes through every page only with the buttons of a controller and says which options it never reached.</summary>
+    private static async Task Walk(Shell shell, List<string> log)
+    {
+        string Here() => shell.FocusManager?.GetFocusedElement() switch { Row row => row.Id, Control { } other => other.GetType().Name + "@" + (int)(other.TranslatePoint(default, shell)?.Y ?? 0), _ => "nothing" };
+        async Task Press(Input.PadKeys key) { shell.Press(key, true); await Task.Delay(45); }
+        foreach (var room in Enum.GetValues<Room>())
+        {
+            if (room > 0) await Press(Input.PadKeys.Next);
+            await Task.Delay(700);
+            var seen = new List<string> { Here() };
+            for (int i = 0, still = 0; i < 160 && still < 3; i++)
+            {
+                var before = Here();
+                await Press(Input.PadKeys.Down);
+                still = Here() == before ? still + 1 : 0;
+                if (still == 0) seen.Add(Here());
+            }
+            var rows = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(shell).OfType<Row>().Where(r => r.IsEffectivelyVisible && r.Focusable).Select(r => r.Id).Distinct().ToArray();
+            var lost = rows.Except(seen).ToArray();
+            log.Add($"walk {room}: {seen.Count} stops, {rows.Length} rows, not reached: {(lost.Length == 0 ? "none" : string.Join(", ", lost))}; ends on {seen[^1]}");
+            // And back up to the menu.
+            for (int i = 0, still = 0; i < 160 && still < 3; i++) { var before = Here(); await Press(Input.PadKeys.Up); still = Here() == before ? still + 1 : 0; }
+            log.Add($"walk {room}: up again ends on {Here()}");
+        }
     }
 
     private static string First()

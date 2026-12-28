@@ -274,7 +274,7 @@ public sealed class PopList : Panel, ILayer
         }
         for (var i = 0; i < lines.Count; i++)
         {
-            lines[i].Width = width;
+            lines[i].Width = width - 2 - lines[i].Margin.Left - lines[i].Margin.Right;
             lines[i].Measure(new Size(width, double.PositiveInfinity));
             var height = lines[i].DesiredSize.Height;
             _slots.Add((y, height));

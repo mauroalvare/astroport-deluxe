@@ -9,29 +9,29 @@ shaders made while playing. Shift+F2 keeps every figure. Both use Noto Sans from
 does, and the colours of Astroport Deluxe. The compact words follow the language of the game.
 
 ---
- assets/localization/de-DE.json                |  12 +-
- assets/localization/en-US.json                |  12 +-
- assets/localization/es-419.json               |  12 +-
- assets/localization/es-ES.json                |  12 +-
- assets/localization/fr-CA.json                |  12 +-
- assets/localization/fr-FR.json                |  12 +-
- assets/localization/it-IT.json                |  12 +-
- assets/localization/ja-JP.json                |  12 +-
- assets/localization/pl-PL.json                |  12 +-
- assets/localization/pt-BR.json                |  12 +-
- assets/localization/pt-PT.json                |  12 +-
- assets/localization/ru-RU.json                |  12 +-
- assets/localization/zh-Hans.json              |  12 +-
- .../presentation/performanceOverlay.cpp       | 248 +++++++++++-------
+ assets/localization/de-DE.json                |  13 +-
+ assets/localization/en-US.json                |  13 +-
+ assets/localization/es-419.json               |  13 +-
+ assets/localization/es-ES.json                |  13 +-
+ assets/localization/fr-CA.json                |  13 +-
+ assets/localization/fr-FR.json                |  13 +-
+ assets/localization/it-IT.json                |  13 +-
+ assets/localization/ja-JP.json                |  13 +-
+ assets/localization/pl-PL.json                |  13 +-
+ assets/localization/pt-BR.json                |  13 +-
+ assets/localization/pt-PT.json                |  13 +-
+ assets/localization/ru-RU.json                |  13 +-
+ assets/localization/zh-Hans.json              |  13 +-
+ .../presentation/performanceOverlay.cpp       | 249 +++++++++++-------
  .../presentation/performanceOverlay.h         |   5 +
  src/graphics/presentation/systemOverlay.cpp   |  31 ++-
- 16 files changed, 333 insertions(+), 107 deletions(-)
+ 16 files changed, 347 insertions(+), 107 deletions(-)
 
 diff --git a/assets/localization/de-DE.json b/assets/localization/de-DE.json
-index 6930774..b440a00 100644
+index 6930774..b8563ff 100644
 --- a/assets/localization/de-DE.json
 +++ b/assets/localization/de-DE.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Trophäe erhalten!",
 -  "user.guest": "Gast"
@@ -39,6 +39,7 @@ index 6930774..b440a00 100644
 +  "overlay.low": "1 % Low",
 +  "overlay.slowest": "Langsamstes Bild",
 +  "overlay.limit": "Limit",
++  "overlay.nolimit": "Keins",
 +  "overlay.picture": "Bild",
 +  "overlay.vram": "Videospeicher",
 +  "overlay.ram": "Arbeitsspeicher",
@@ -48,10 +49,10 @@ index 6930774..b440a00 100644
 +  "overlay.keys": "F2 blendet aus. Umschalt + F2 zeigt mehr."
  }
 diff --git a/assets/localization/en-US.json b/assets/localization/en-US.json
-index 13fb4ea..40f913a 100644
+index 13fb4ea..0faba1e 100644
 --- a/assets/localization/en-US.json
 +++ b/assets/localization/en-US.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Trophy earned!",
 -  "user.guest": "Guest"
@@ -59,6 +60,7 @@ index 13fb4ea..40f913a 100644
 +  "overlay.low": "1% low",
 +  "overlay.slowest": "Slowest frame",
 +  "overlay.limit": "Limit",
++  "overlay.nolimit": "None",
 +  "overlay.picture": "Picture",
 +  "overlay.vram": "Video memory",
 +  "overlay.ram": "Memory",
@@ -68,10 +70,10 @@ index 13fb4ea..40f913a 100644
 +  "overlay.keys": "F2 hides this. Shift + F2 shows more."
  }
 diff --git a/assets/localization/es-419.json b/assets/localization/es-419.json
-index 9744f0e..fa0605e 100644
+index 9744f0e..336fbd9 100644
 --- a/assets/localization/es-419.json
 +++ b/assets/localization/es-419.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "¡Ganaste un trofeo!",
 -  "user.guest": "Invitado"
@@ -79,6 +81,7 @@ index 9744f0e..fa0605e 100644
 +  "overlay.low": "1 % más bajo",
 +  "overlay.slowest": "Cuadro más lento",
 +  "overlay.limit": "Límite",
++  "overlay.nolimit": "Sin límite",
 +  "overlay.picture": "Imagen",
 +  "overlay.vram": "Memoria de video",
 +  "overlay.ram": "Memoria",
@@ -88,10 +91,10 @@ index 9744f0e..fa0605e 100644
 +  "overlay.keys": "F2 lo oculta. Mayús + F2 muestra más."
  }
 diff --git a/assets/localization/es-ES.json b/assets/localization/es-ES.json
-index 9744f0e..823dc71 100644
+index 9744f0e..4731467 100644
 --- a/assets/localization/es-ES.json
 +++ b/assets/localization/es-ES.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "¡Ganaste un trofeo!",
 -  "user.guest": "Invitado"
@@ -99,6 +102,7 @@ index 9744f0e..823dc71 100644
 +  "overlay.low": "1 % más bajo",
 +  "overlay.slowest": "Fotograma más lento",
 +  "overlay.limit": "Límite",
++  "overlay.nolimit": "Sin límite",
 +  "overlay.picture": "Imagen",
 +  "overlay.vram": "Memoria de vídeo",
 +  "overlay.ram": "Memoria",
@@ -108,10 +112,10 @@ index 9744f0e..823dc71 100644
 +  "overlay.keys": "F2 lo oculta. Mayús + F2 muestra más."
  }
 diff --git a/assets/localization/fr-CA.json b/assets/localization/fr-CA.json
-index f500adc..921963d 100644
+index f500adc..844cdc0 100644
 --- a/assets/localization/fr-CA.json
 +++ b/assets/localization/fr-CA.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Trophée obtenu !",
 -  "user.guest": "Invité"
@@ -119,6 +123,7 @@ index f500adc..921963d 100644
 +  "overlay.low": "1 % le plus bas",
 +  "overlay.slowest": "Image la plus lente",
 +  "overlay.limit": "Limite",
++  "overlay.nolimit": "Aucune",
 +  "overlay.picture": "Image",
 +  "overlay.vram": "Mémoire vidéo",
 +  "overlay.ram": "Mémoire",
@@ -128,10 +133,10 @@ index f500adc..921963d 100644
 +  "overlay.keys": "F2 masque. Maj + F2 en montre plus."
  }
 diff --git a/assets/localization/fr-FR.json b/assets/localization/fr-FR.json
-index f500adc..921963d 100644
+index f500adc..844cdc0 100644
 --- a/assets/localization/fr-FR.json
 +++ b/assets/localization/fr-FR.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Trophée obtenu !",
 -  "user.guest": "Invité"
@@ -139,6 +144,7 @@ index f500adc..921963d 100644
 +  "overlay.low": "1 % le plus bas",
 +  "overlay.slowest": "Image la plus lente",
 +  "overlay.limit": "Limite",
++  "overlay.nolimit": "Aucune",
 +  "overlay.picture": "Image",
 +  "overlay.vram": "Mémoire vidéo",
 +  "overlay.ram": "Mémoire",
@@ -148,10 +154,10 @@ index f500adc..921963d 100644
 +  "overlay.keys": "F2 masque. Maj + F2 en montre plus."
  }
 diff --git a/assets/localization/it-IT.json b/assets/localization/it-IT.json
-index 35e3aac..1891ced 100644
+index 35e3aac..5ac5ec8 100644
 --- a/assets/localization/it-IT.json
 +++ b/assets/localization/it-IT.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Trofeo ottenuto!",
 -  "user.guest": "Ospite"
@@ -159,6 +165,7 @@ index 35e3aac..1891ced 100644
 +  "overlay.low": "1% più basso",
 +  "overlay.slowest": "Fotogramma più lento",
 +  "overlay.limit": "Limite",
++  "overlay.nolimit": "Nessuno",
 +  "overlay.picture": "Immagine",
 +  "overlay.vram": "Memoria video",
 +  "overlay.ram": "Memoria",
@@ -168,10 +175,10 @@ index 35e3aac..1891ced 100644
 +  "overlay.keys": "F2 nasconde. Maiusc + F2 mostra di più."
  }
 diff --git a/assets/localization/ja-JP.json b/assets/localization/ja-JP.json
-index defb8f6..cb0b0ab 100644
+index defb8f6..9e18f4a 100644
 --- a/assets/localization/ja-JP.json
 +++ b/assets/localization/ja-JP.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "トロフィーを獲得しました！",
 -  "user.guest": "ゲスト"
@@ -179,6 +186,7 @@ index defb8f6..cb0b0ab 100644
 +  "overlay.low": "下位 1%",
 +  "overlay.slowest": "最も遅いフレーム",
 +  "overlay.limit": "上限",
++  "overlay.nolimit": "なし",
 +  "overlay.picture": "映像",
 +  "overlay.vram": "ビデオメモリ",
 +  "overlay.ram": "メモリ",
@@ -188,10 +196,10 @@ index defb8f6..cb0b0ab 100644
 +  "overlay.keys": "F2 で非表示、Shift + F2 で詳細"
  }
 diff --git a/assets/localization/pl-PL.json b/assets/localization/pl-PL.json
-index 8441cff..3438b74 100644
+index 8441cff..493f4d2 100644
 --- a/assets/localization/pl-PL.json
 +++ b/assets/localization/pl-PL.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Zdobyto trofeum!",
 -  "user.guest": "Gość"
@@ -199,6 +207,7 @@ index 8441cff..3438b74 100644
 +  "overlay.low": "1% najniższych",
 +  "overlay.slowest": "Najwolniejsza klatka",
 +  "overlay.limit": "Limit",
++  "overlay.nolimit": "Brak",
 +  "overlay.picture": "Obraz",
 +  "overlay.vram": "Pamięć wideo",
 +  "overlay.ram": "Pamięć RAM",
@@ -208,10 +217,10 @@ index 8441cff..3438b74 100644
 +  "overlay.keys": "F2 ukrywa. Shift + F2 pokazuje więcej."
  }
 diff --git a/assets/localization/pt-BR.json b/assets/localization/pt-BR.json
-index 057b5e2..9a0e65b 100644
+index 057b5e2..54a15a8 100644
 --- a/assets/localization/pt-BR.json
 +++ b/assets/localization/pt-BR.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Troféu conquistado!",
 -  "user.guest": "Convidado"
@@ -219,6 +228,7 @@ index 057b5e2..9a0e65b 100644
 +  "overlay.low": "1% mais baixo",
 +  "overlay.slowest": "Quadro mais lento",
 +  "overlay.limit": "Limite",
++  "overlay.nolimit": "Sem limite",
 +  "overlay.picture": "Imagem",
 +  "overlay.vram": "Memória de vídeo",
 +  "overlay.ram": "Memória",
@@ -228,10 +238,10 @@ index 057b5e2..9a0e65b 100644
 +  "overlay.keys": "F2 oculta. Shift + F2 mostra mais."
  }
 diff --git a/assets/localization/pt-PT.json b/assets/localization/pt-PT.json
-index 057b5e2..c0842ad 100644
+index 057b5e2..7df818b 100644
 --- a/assets/localization/pt-PT.json
 +++ b/assets/localization/pt-PT.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Troféu conquistado!",
 -  "user.guest": "Convidado"
@@ -239,6 +249,7 @@ index 057b5e2..c0842ad 100644
 +  "overlay.low": "1% mais baixo",
 +  "overlay.slowest": "Quadro mais lento",
 +  "overlay.limit": "Limite",
++  "overlay.nolimit": "Sem limite",
 +  "overlay.picture": "Imagem",
 +  "overlay.vram": "Memória de vídeo",
 +  "overlay.ram": "Memória",
@@ -248,10 +259,10 @@ index 057b5e2..c0842ad 100644
 +  "overlay.keys": "F2 oculta. Shift + F2 mostra mais."
  }
 diff --git a/assets/localization/ru-RU.json b/assets/localization/ru-RU.json
-index 90ca597..1fba221 100644
+index 90ca597..b8823fe 100644
 --- a/assets/localization/ru-RU.json
 +++ b/assets/localization/ru-RU.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "Трофей получен!",
 -  "user.guest": "Гость"
@@ -259,6 +270,7 @@ index 90ca597..1fba221 100644
 +  "overlay.low": "1 % худших",
 +  "overlay.slowest": "Самый долгий кадр",
 +  "overlay.limit": "Предел",
++  "overlay.nolimit": "Нет",
 +  "overlay.picture": "Картинка",
 +  "overlay.vram": "Видеопамять",
 +  "overlay.ram": "Память",
@@ -268,10 +280,10 @@ index 90ca597..1fba221 100644
 +  "overlay.keys": "F2 — скрыть. Shift + F2 — подробнее."
  }
 diff --git a/assets/localization/zh-Hans.json b/assets/localization/zh-Hans.json
-index 4872ccf..cf39e7f 100644
+index 4872ccf..285d868 100644
 --- a/assets/localization/zh-Hans.json
 +++ b/assets/localization/zh-Hans.json
-@@ -1,4 +1,14 @@
+@@ -1,4 +1,15 @@
  {
    "trophy.toast.earned": "已获得奖杯！",
 -  "user.guest": "访客"
@@ -279,6 +291,7 @@ index 4872ccf..cf39e7f 100644
 +  "overlay.low": "1% 低帧",
 +  "overlay.slowest": "最慢帧",
 +  "overlay.limit": "上限",
++  "overlay.nolimit": "无",
 +  "overlay.picture": "画面",
 +  "overlay.vram": "显存",
 +  "overlay.ram": "内存",
@@ -288,7 +301,7 @@ index 4872ccf..cf39e7f 100644
 +  "overlay.keys": "F2 隐藏，Shift + F2 显示更多"
  }
 diff --git a/src/graphics/presentation/performanceOverlay.cpp b/src/graphics/presentation/performanceOverlay.cpp
-index 9be0df9..46a7eb2 100644
+index 9be0df9..7c22298 100644
 --- a/src/graphics/presentation/performanceOverlay.cpp
 +++ b/src/graphics/presentation/performanceOverlay.cpp
 @@ -3,7 +3,9 @@
@@ -393,7 +406,7 @@ index 9be0df9..46a7eb2 100644
  std::string GpuDevice(const Common::HostStats& host, const GraphicContext& graphics) {
  	std::string text = host.gpu_model.empty()
  	                       ? std::string(graphics.GetPhysicalDeviceProperties().deviceName.data())
-@@ -476,39 +474,105 @@ void Refresh(Snapshot& shown, const GraphicContext& graphics, Clock::time_point
+@@ -476,39 +474,106 @@ void Refresh(Snapshot& shown, const GraphicContext& graphics, Clock::time_point
  	}
  }
  
@@ -450,7 +463,8 @@ index 9be0df9..46a7eb2 100644
 -	if (shown.device_memory) {
 -		Row("GPU memory", Bytes(*shown.device_memory) + " / " + Bytes(shown.device_budget));
 +	if (const auto* limit = VideoOut::FrameLimitLabel()) {
-+		add(Word("overlay.limit"), Fmt("%s (Ctrl + F2)", limit));
++		const auto shown_limit = std::string_view(limit) == "No limit" ? std::string(Word("overlay.nolimit")) : std::string(limit);
++		add(Word("overlay.limit"), Fmt("%s (Ctrl + F2)", shown_limit.c_str()));
  	}
 -	if (host.gpu_kind == "integrated" && host.gpu_shared_used) {
 -		Row("GPU shared RAM", host.gpu_shared_total
@@ -526,7 +540,7 @@ index 9be0df9..46a7eb2 100644
  }
  
  void DrawFramesAndCpu(const Snapshot& shown, vk::Extent2D extent) {
-@@ -518,6 +582,9 @@ void DrawFramesAndCpu(const Snapshot& shown, vk::Extent2D extent) {
+@@ -518,6 +583,9 @@ void DrawFramesAndCpu(const Snapshot& shown, vk::Extent2D extent) {
  			Row("1% low", Fmt("%.1f FPS", shown.low_fps), FrameTimeColor(1000.0 / shown.low_fps));
  		}
  		Row("Worst frame", Fmt("%.1f ms", shown.max_frame_ms), FrameTimeColor(shown.max_frame_ms));
@@ -536,7 +550,7 @@ index 9be0df9..46a7eb2 100644
  		const auto resolution = ResolutionStats::Read();
  		const auto configured = shown.configured_display;
  		if (configured.Valid() && configured != resolution.present.drawable) {
-@@ -795,6 +862,11 @@ void TogglePerformanceOverlayDetails() noexcept {
+@@ -795,6 +863,11 @@ void TogglePerformanceOverlayDetails() noexcept {
  	g_revision.fetch_add(1, std::memory_order_acq_rel);
  }
  
@@ -548,7 +562,7 @@ index 9be0df9..46a7eb2 100644
  uint64_t PerformanceOverlayRevision() noexcept {
  	return g_revision.load(std::memory_order_acquire);
  }
-@@ -855,57 +927,50 @@ float DrawPerformanceOverlay(const GraphicContext& graphics, vk::Extent2D extent
+@@ -855,57 +928,50 @@ float DrawPerformanceOverlay(const GraphicContext& graphics, vk::Extent2D extent
  	const float scale = std::clamp(std::min(static_cast<float>(extent.width) / 1920.0f,
  	                                        static_cast<float>(extent.height) / 1080.0f),
  	                               0.75f, 1.5f);
@@ -634,7 +648,7 @@ index 9be0df9..46a7eb2 100644
  		if (details) {
  			// Three columns keep the detailed panel within a 720p window.
  			if (ImGui::BeginTable("##details", 3, TABLE_FLAGS)) {
-@@ -919,21 +984,24 @@ float DrawPerformanceOverlay(const GraphicContext& graphics, vk::Extent2D extent
+@@ -919,21 +985,24 @@ float DrawPerformanceOverlay(const GraphicContext& graphics, vk::Extent2D extent
  				ImGui::EndTable();
  			}
  		} else {

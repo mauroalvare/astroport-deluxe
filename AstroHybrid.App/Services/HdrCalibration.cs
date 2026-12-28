@@ -140,6 +140,15 @@ namespace AstroHybrid.App.Services
             }
         }
 
+        /// <summary>For the tests: each line of the three steps, how wide it is drawn and the letters its font lacks.</summary>
+        internal static List<(string Text, float Width, string Missing)> Measured(string language, int width, int height)
+        {
+            var all = new List<(string, float, string)>();
+            using var window = new CalibrationWindow(new HdrDisplayInfo { Width = width, Height = height, MaxLuminance = 1013, MaxFullFrameLuminance = 266 }, new HdrCalibrationResult(), language);
+            for (var step = 0; step < 3; step++) all.AddRange(window.Measured(step, width, height));
+            return all;
+        }
+
         internal static int TextBandHeight(int height) => Math.Max(120, height / 6);
 
         private static void FillRect(uint[] texels, int width, int left, int top, int w, int h, uint value)
@@ -349,6 +358,8 @@ namespace AstroHybrid.App.Services
                     using var regular = SKTypeface.FromFamilyName(Letters);
                     using var title = new SKPaint { Typeface = semibold, TextSize = size * 1.25f, IsAntialias = true, Color = SKColors.White };
                     using var body = new SKPaint { Typeface = regular, TextSize = size, IsAntialias = true };
+                    var fits = Fitting(lines, title, body, width * 0.9f);
+                    if (fits < 1) { size *= fits; title.TextSize *= fits; body.TextSize *= fits; }
                     var x = width / 20f;
                     var y = band / 10f + size * 1.25f;
                     canvas.DrawText(lines[0], x, y, title);
@@ -368,6 +379,21 @@ namespace AstroHybrid.App.Services
                     var row = y * bitmap.RowBytes;
                     for (var x = 0; x < width; x++) _texels[offset + x] = lut[pixels[row + x * 4 + 1]];
                 }
+            }
+
+            // How much smaller the letters have to be for the longest line to fit.
+            private static float Fitting(string[] lines, SKPaint title, SKPaint body, float width) =>
+                Math.Min(1, lines.Select((line, i) => width / Math.Max(1, (i == 0 ? title : body).MeasureText(line))).Min());
+
+            public IEnumerable<(string, float, string)> Measured(int step, int width, int height)
+            {
+                _step = step;
+                using var regular = SKTypeface.FromFamilyName(Letters);
+                using var title = new SKPaint { Typeface = regular, TextSize = Math.Max(14f, TextBandHeight(height) / 9f) * 1.25f };
+                using var body = new SKPaint { Typeface = regular, TextSize = title.TextSize / 1.25f };
+                var lines = Instructions();
+                var fits = Fitting(lines, title, body, width * 0.9f);
+                return lines.Select((line, i) => (line, (i == 0 ? title : body).MeasureText(line) * fits, string.Concat(line.Where(c => !char.IsWhiteSpace(c) && !regular.ContainsGlyph(c))))).ToList();
             }
 
             private static string Letters => Say.Tongue.Glyphs?.Split(',')[0] ?? "Segoe UI";
