@@ -17,9 +17,20 @@ concurrency:
   group: pages
 
 jobs:
+  # A release runs on its tag, and only main may publish the page: ask main to do it, with its current text.
+  after-release:
+    if: ${{ github.event_name == 'release' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   publish:
     # Pages is not available while the repository is private.
-    if: ${{ !github.event.repository.private }}
+    if: ${{ github.event_name != 'release' && !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
