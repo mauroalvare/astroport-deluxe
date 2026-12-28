@@ -91,7 +91,8 @@ If something else fails, open **Installation** in the launcher, choose **Save a 
 
 ## Building
 
-[Docs/BUILDING.md](Docs/BUILDING.md) goes from a clean clone to the package. For the launcher alone the .NET 8 SDK is enough:
+[Docs/BUILDING.md](Docs/BUILDING.md) goes from a clean clone to the package. The launcher alone only needs the .NET 8 SDK and the
+Visual Studio 2022 Build Tools with C++:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Tools\windows\build.ps1 launcher

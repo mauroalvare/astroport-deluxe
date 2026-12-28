@@ -48,7 +48,10 @@ function Test-Needs([string[]]$Names) {
             if (-not (Test-Path -LiteralPath (Join-Path $LLVM $tool))) { $missing += "$tool in $LLVM`: pass the bin folder of LLVM 22.1.8 with -LLVM" }
         }
         if (-not $env:VULKAN_SDK) { $missing += 'the Vulkan SDK (VULKAN_SDK is not set: open a new console after installing it)' }
-        if (-not (Test-Path -LiteralPath (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'))) { $missing += 'Visual Studio 2022 Build Tools with the C++ workload' }
+    }
+    if (($Names -contains 'kyty' -or $Names -contains 'launcher') -and
+        -not (Test-Path -LiteralPath (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'))) {
+        $missing += 'Visual Studio 2022 Build Tools with the C++ workload'
     }
     if (($Names -contains 'anyps5' -or $Names -contains 'package') -and -not (Test-Path -LiteralPath (Join-Path $MinGW 'g++.exe'))) {
         $missing += "g++.exe in $MinGW`: pass the bin folder of WinLibs GCC 15.2.0 with -MinGW"
