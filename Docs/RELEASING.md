@@ -23,7 +23,7 @@ has. A package whose version is not the one of its release, or that brings a sav
 3. Publish the launcher, put the runtime together and pack:
 
 ```powershell
-dotnet publish Launcher\Astroport.csproj -c Release -r win-x64 -o Build\launcher
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\windows\build.ps1 -Step launcher
 powershell -NoProfile -ExecutionPolicy Bypass -File Tools\release\stage_runtime.ps1 -Official <1.2.41 zip> -Kyty <folder> -Prx <folder> -KytySource <folder> -MinGW <folder>
 powershell -NoProfile -ExecutionPolicy Bypass -File Tools\release\make_release.ps1
 ```

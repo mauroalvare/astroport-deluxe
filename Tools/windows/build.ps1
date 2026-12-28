@@ -169,6 +169,8 @@ function Build-AnyPS5 {
 }
 
 function Build-Launcher {
+    # The .NET compiler looks for the linker of Visual Studio with vswhere.exe, and expects it in the PATH.
+    $env:PATH = "$(Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer');$env:PATH"
     Invoke-Checked (Find-Program 'dotnet.exe' 'Install the .NET 8 SDK.') @('publish', (Join-Path $root 'Launcher\Astroport.csproj'), '-c', 'Release', '-r', 'win-x64', '-o', (Join-Path $root 'Build\launcher'))
 }
 
