@@ -308,12 +308,13 @@ public sealed class Shell : Window
         var index = 0;
         foreach (var part in page.Entrance)
         {
-            var wait = (birth ? 0.35 : 0.04) + Math.Min(index, 10) * (birth ? 0.07 : 0.022);
+            // The launcher opens with everything readable and the button ready to press: only the place still settles.
+            var wait = birth ? 0 : 0.04 + Math.Min(index, 10) * 0.022;
             index++;
             var shift = new TranslateTransform();
             part.RenderTransform = shift;
-            double from = birth ? 0 : forward ? 34 : -34, rise = birth ? 22 : 0;
-            var glide = new Glide(0, birth ? 0.75 : 0.42, 1, v => { part.Opacity = v; shift.X = (1 - v) * from; shift.Y = (1 - v) * rise; });
+            double from = birth ? 0 : forward ? 34 : -34, rise = birth ? 10 + 4 * Math.Min(index, 6) : 0;
+            var glide = new Glide(0, birth ? 0.6 : 0.42, 1, v => { if (!birth) part.Opacity = v; shift.X = (1 - v) * from; shift.Y = (1 - v) * rise; });
             glide.To(1, wait);
         }
     }

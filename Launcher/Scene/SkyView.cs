@@ -77,6 +77,7 @@ public sealed class SkyView : Control
         private double _last = -1, _clock = 40;
         private double _quality = 1, _slow;
         private int _frame;
+        private bool _shown;
 
         public override void OnMessage(object message)
         {
@@ -135,7 +136,9 @@ public sealed class SkyView : Control
             if (lease.GrContext != _context) Forget(lease.GrContext);
             canvas.Save();
             canvas.Scale(1 / scale);
-            if (_context is null) DrawFlat(canvas, w, h);
+            // The card takes a moment to learn the sky, which starts dark anyway: the interface does not wait for it.
+            if (!_shown) { _shown = true; canvas.Clear(new SKColor(0x14, 0x06, 0x0a)); }
+            else if (_context is null) DrawFlat(canvas, w, h);
             else
             {
                 // At rest the sky only drifts, and 60 pictures a second are plenty; the interface on top keeps the
