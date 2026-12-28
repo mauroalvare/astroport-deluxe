@@ -52,6 +52,8 @@ public sealed partial class Journey
         Stage = stage;
         (Title, Line) = (title, line);
         if (stage is not (Stage.Working or Stage.Checking)) { _tick.Stop(); _measure = null; Stop = Skip = null; Left = null; }
+        // Preparing the game can leave a gigabyte waiting to be collected: the game needs it more.
+        if (stage == Stage.Playing) Task.Run(() => GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true));
         if (stage != Stage.Trouble) Trouble = null;
         _s.Raise();
     }

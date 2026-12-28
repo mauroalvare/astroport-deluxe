@@ -217,6 +217,13 @@ internal static class Probe
     {
         var at = window.PointToScreen(default);
         var scale = window.RenderScaling;
+        if (!OperatingSystem.IsWindows())
+        {
+            var area = $"{(int)(window.Bounds.Width * scale)}x{(int)(window.Bounds.Height * scale)}+{at.X}+{at.Y}";
+            using var import = System.Diagnostics.Process.Start("import", ["-window", "root", "-crop", area, "+repage", file]);   // ImageMagick
+            import.WaitForExit();
+            return;
+        }
         Screen.Save(file, at.X, at.Y, (int)(window.Bounds.Width * scale), (int)(window.Bounds.Height * scale));
     }
 
