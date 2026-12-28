@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="#14060a">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="{{canonical}}">
+{{alternates}}
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:image" content="{{site}}img/card.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{base}}img/astroport.svg" type="image/svg+xml">
+<link rel="preload" href="{{base}}fonts/Unbounded-700.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="{{base}}img/sky.webp" as="image">
+<link rel="stylesheet" href="{{base}}style.css?{{stamp}}">
+{{redirect}}
+</head>
+<body>
+<a class="skip" href="#better">{{skip}}</a>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="Astroport Deluxe"><img src="{{base}}img/mark.svg" width="28" height="29" alt=""><span>Astroport Deluxe</span></a>
+  <nav aria-label="{{nav.label}}">
+    <a href="#better">{{nav.better}}</a>
+    <a href="#pictures">{{nav.pictures}}</a>
+    <a href="#install">{{nav.install}}</a>
+    <a href="#questions">{{nav.questions}}</a>
+    <a href="{{repo}}">GitHub</a>
+  </nav>
+  <details class="tongues">
+    <summary><span class="sr">{{nav.language}}: </span>{{language}}</summary>
+    <ul>{{tongues}}</ul>
+  </details>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="scene" aria-hidden="true">
+    <img class="sky" src="{{base}}img/sky.webp" width="2000" height="2000" alt="">
+  </div>
+  <div class="say">
+    <h1>Astroport <span>Deluxe</span></h1>
+    <p class="lead">{{hero.what}}</p>
+    <p class="get">
+      <a class="play" id="get" href="{{windows.url}}">{{hero.windows}}</a>
+      {{linux.link}}
+    </p>
+    <p class="small">{{hero.small}} <a href="#problems">{{hero.early}}</a></p>
+  </div>
+  <figure class="disc">
+    <video id="film" muted loop playsinline preload="none" poster="{{base}}img/hero.webp" width="720" height="720" aria-label="{{hero.film}}" data-src="{{base}}img/hero.mp4"></video>
+    <img class="station" src="{{base}}img/station.webp" width="1100" height="593" alt="">
+    <button id="pause" type="button" hidden data-play="{{hero.resume}}" data-pause="{{hero.pause}}"><span class="sr">{{hero.pause}}</span></button>
+  </figure>
+</section>
+
+<section class="better" id="better">
+  <div class="wide two">
+    <div>
+      <h2>{{better.title}}</h2>
+      <p class="intro">{{better.text}}</p>
+      <div class="bars">{{bars}}</div>
+      <p class="fine">{{better.fine}} <a href="{{repo}}/blob/main/Docs/PERFORMANCE.md">{{better.all}}</a></p>
+    </div>
+    <table class="versus">
+      <thead><tr><td></td><th scope="col">AstroHybrid 1.2.41</th><th scope="col">Astroport Deluxe</th></tr></thead>
+      <tbody>{{versus}}</tbody>
+    </table>
+  </div>
+</section>
+
+<section class="pictures" id="pictures">
+  <div class="wide"><h2>{{pictures.title}}</h2></div>
+  <div class="shots">{{shots}}</div>
+</section>
+
+<section class="launcher">
+  <div class="wide">
+    <div class="beside">
+      <h2>{{launcher.title}}</h2>
+      <p class="intro">{{launcher.text}}</p>
+    </div>
+    <div class="screens">
+      <img src="{{base}}img/launcher/{{lang}}-graphics.webp" width="1240" height="760" loading="lazy" alt="{{launcher.graphics}}">
+      <img src="{{base}}img/launcher/{{lang}}-shaders.webp" width="1240" height="760" loading="lazy" alt="{{launcher.shaders}}">
+    </div>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <div class="wide">
+    <h2>{{install.title}}</h2>
+    <ol>{{steps}}</ol>
+    <div class="notes">
+      <div><h3>{{install.from}}</h3><p>{{install.fromText}}</p></div>
+      <div><h3>{{install.linux}}</h3><p>{{install.linuxText}} <a href="{{repo}}/blob/main/Docs/LINUX.md">{{install.linuxMore}}</a></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="needs">
+  <div class="wide two">
+    <div id="needs">
+      <h2>{{needs.title}}</h2>
+      <table class="stack">
+        <thead><tr><td></td><th scope="col">{{needs.least}}</th><th scope="col">{{needs.better}}</th></tr></thead>
+        <tbody>{{needs}}</tbody>
+      </table>
+      <p class="fine">{{needs.fine}}</p>
+    </div>
+    <div id="problems">
+      <h2>{{problems.title}}</h2>
+      <ul>{{problems}}</ul>
+    </div>
+  </div>
+</section>
+
+<section class="questions" id="questions">
+  <div class="wide">
+    <h2>{{questions.title}}</h2>
+    <div class="answers">{{questions}}</div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wide">
+    <h2>{{credits.title}}</h2>
+    <p class="intro">{{credits.text}}</p>
+    <p class="links"><a href="{{repo}}">{{credits.code}}</a><a href="{{original}}">{{credits.original}}</a><a href="{{donate}}">{{credits.donate}}</a><a href="{{repo}}/blob/main/NOTICE">{{credits.notice}}</a></p>
+    <p class="fine">{{legal}}</p>
+  </div>
+  <img class="dawn" src="{{base}}img/sky.webp" width="2000" height="2000" loading="lazy" alt="">
+</footer>
+<script src="{{base}}script.js?{{stamp}}"></script>
+</body>
+</html>

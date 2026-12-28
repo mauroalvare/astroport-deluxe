@@ -25,7 +25,7 @@ GeForce RTX 5070 Ti at 3440 × 1440, with ray tracing, DLAA and no FPS limit; th
 
 ### Picture
 - HDR with its own calibration.
-- 21:9 and 32:9 drawn for real, also in the scenes that had black sides.
+- In 21:9 and 32:9, the scenes that had black sides now fill the screen.
 - Twelve settings for the detail of the scenery. (By Randomgamerw.)
 - No more lines near the right and bottom edges, black reflections, or burnt light with the fast lighting.
 - Arabic text is joined and goes from right to left. (By Majed-allababedi.)
@@ -34,10 +34,10 @@ GeForce RTX 5070 Ti at 3440 × 1440, with ray tracing, DLAA and no FPS limit; th
 ### Playing
 - The physics keep their step at any number of FPS: the volcano, the cannons, the jump pads, the ball and the ship work at 30, at 60 and above.
   (With work by Randomgamerw.)
-- A menu inside the game, with the controller, the FPS limit, the performance and the cheats.
+- The performance panel (F2) is new: easier to read, with a summary and a full view, in the language of the game.
 - Four more cheats. (By saulob.)
-- Trophies with their card on screen and a page in the launcher.
-- The volume of the DualSense speaker can be changed. (With work by ODevStudio.)
+- The volume of the DualSense speaker also works with the controller connected by cable. (With work by ODevStudio.)
+- The tilt with the right stick can be reversed.
 
 ### Steadier
 - A save in progress no longer shows as empty on the title screen.

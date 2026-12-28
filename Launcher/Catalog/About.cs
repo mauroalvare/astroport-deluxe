@@ -70,7 +70,7 @@ public static class About
         (new("Faster"), new("Sky Garden went from 54 to 60 FPS, Hoover from 64 to 90 and the galaxy map from 92 to 108. The lowest moments improved too: from 42 to 49 in Sky Garden.")),
         (new("Fewer stops"), new("The shaders are prepared once, in about two minutes, and arriving at Sky Garden stops for 1 second instead of 3.")),
         (new("A new launcher"), new("Made from scratch, in ten languages, with every option explained. It can be used with the mouse, the keyboard or a controller, and it can close the game.")),
-        (new("Picture"), new("HDR with its own calibration, native 21:9 and 32:9, twelve new settings for the detail of the world, and no more lines at the edges or burnt light.")),
+        (new("Picture"), new("HDR with its own calibration, no black sides in 21:9 and 32:9, twelve new settings for the detail of the world, and no more lines at the edges or burnt light.")),
         (new("Steadier"), new("The volcano, the cannons and the ship work at any number of FPS. A save in progress no longer shows as empty on the title. Several crashes are gone.")),
         (new("Known problems"), new("Crash Site at night does not hold 30 FPS with DLAA at 3440 × 1440 on 16 GB cards: use DLSS Quality there. NVIDIA's frame generation ignores VSync. AMD and Intel cards could not be tested here.")));
 

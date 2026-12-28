@@ -1,108 +1,132 @@
-# Astro Bot — Native PC Port (AstroHybrid)
+<p align="center"><img src="Launcher/Assets/Logo/astroport.svg" width="112" alt=""></p>
+<h1 align="center">Astroport Deluxe</h1>
+<p align="center">An unofficial PC port of <b>Astro Bot</b>, for Windows and Linux. You need your own copy of the game.</p>
+<p align="center"><b><a href="https://github.com/mauroalvare/astroport-deluxe/releases">Download</a></b> &nbsp;·&nbsp; <a href="https://mauroalvare.github.io/astroport-deluxe/">Web page</a> &nbsp;·&nbsp; <a href="Docs/README.md">Guides</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changes</a></p>
 
-<a href="https://recomplauncher.com/game/pcportastrobot"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+![Astro running through Sky Garden, played with this version](Docs/images/sky-garden.webp)
 
-A native PC port of **Astro Bot** (PPSA21567, v01.019.000) for **Windows** and **Linux**, with **60+ FPS** support, **NVIDIA DLSS Super Resolution & (Multi) Frame Generation**, **AMD FSR Upscaling & Frame Generation**, **NVIDIA Reflex**, **Ultrawide (21:9 / 32:9)**, **Stability Mode**, **RecompLauncher** integration, and full controller support.
+The program of the game runs directly on your processor. What it asks of the console (graphics, sound, controller, files) is translated for
+the PC. Astroport Deluxe starts from [AstroHybrid 1.2.41](https://github.com/imnotsharingmyname/pcportastrobot) and adds speed, fixes, HDR
+and a launcher made from scratch. It is an independent project: it has no relation with Sony, Team ASOBI or the original repository.
 
-**No game files are in this repository or in the download**, and none will be: no game executable, assets, shaders, keys, saves, or game artwork. You need your own legally owned decrypted dump of the game; the setup converts it locally on your PC.
+## Compared with AstroHybrid 1.2.41
 
-## How It Works
+| | AstroHybrid 1.2.41 | Astroport Deluxe |
+|---|---|---|
+| Sky Garden, average | 54 FPS | **60 FPS** |
+| Hoover, average | 64 FPS | **90 FPS** |
+| Galaxy map, average | 92 FPS | **108 FPS** |
+| Slowest moments in Sky Garden (1 % low) | 42 FPS | **49 FPS** |
+| Reaching Sky Garden for the first time | stops for almost 3 seconds | stops for 1 second |
+| The volcano at 30 FPS | throws Astro too short to get across | works at any number of FPS |
+| HDR | no | with its own calibration |
+| Scenes with black sides in 21:9 and 32:9 | yes | they fill the screen |
+| Settings for the detail of the scenery | none | twelve |
+| Launcher | in English | in ten languages, also with a controller |
+| New versions | you press a button | they install themselves |
 
-This is **not an emulator** — it is a native PC port:
+Measured on a Ryzen 7 9700X with a GeForce RTX 5070 Ti at 3440 × 1440, with ray tracing, DLAA and no FPS limit. An average of 60 is not a
+steady 60: the FPS limit starts at 30, which is what held in 83 of the 85 levels measured. [All the numbers](Docs/PERFORMANCE.md).
 
-- **AnyPS5:** Relinks the game's original x86-64 code directly into a native PC executable (`AstroBot.exe`), with PS5 system libraries (kernel, libc, audio, controller input, save data, etc.) implemented natively.
-- **Vulkan Graphics Translation:** Translates the game's native PS5 graphics command buffers and shaders directly to **Vulkan**, with **NVIDIA DLSS**, **AMD FSR**, **Frame Generation**, and **NVIDIA Reflex** integrated on top.
+## Pictures
 
-## Download and Play
-
-1. Download the **AstroBotPC-AstroHybrid** zip from the [latest release](https://github.com/imnotsharingmyname/pcportastrobot/releases/latest) and extract it anywhere with ~1 GB free (your game dump stays where it is).
-2. Run **AstroHybrid.exe**. Select your Astro Bot dump folder, any standalone ZArchive (`.zar`, no rename required), or a PS5 fake package (`.pkg`) or image (`.ffpfsc`, `.ffpfs`, `.ffpkg`, `.exfat`), read in place (see [Docs/PKG.md](Docs/PKG.md)), and click **Check source**. The quick check validates the index and required startup files with byte progress before enabling **Install**; it does not decompress every optional game-data block. Setup extracts only the startup files it needs and builds the Windows version locally in about two minutes without modifying your source.
-3. On first launch, the app automatically detects your CPU, GPU, RAM, and display and applies the best settings for your PC. You can customize anything on the **Graphics**, **Controller**, and **Advanced** pages.
-4. Click **Play**.
-
-Other Astro Bot versions are accepted (only v01.019.000 has been fully tested).  
-Command line: `AstroHybrid.exe --setup "<dump folder, .zar, .pkg or image>"` runs setup headless; `AstroHybrid.exe --play` (or double-clicking `Play-AstroBot.bat`) launches the game directly with your saved settings without opening the launcher window; `--remove-game` removes what setup built.
-
-## System Requirements
-
-> **Performance note:** Astro Bot is **heavily CPU-bound** in dense levels because PS5 game logic and graphics command translation run on the CPU. Always let **Shader Preparation** complete on first launch, use **Performance (faster lighting)** on mid-range hardware, and lower output resolution (down to **720p** or **540p**) or enable **DLSS / FSR / XeSS** if GPU-limited.
-
-### Minimum (30 FPS, 720p–1080p, Faster Lighting)
-- **OS:** Windows 10 / 11 (64-bit) or Linux
-- **CPU:** 6-core / 12-thread modern processor with strong single-thread performance (e.g., Ryzen 5 5600 / Core i5-12400; older 6-core CPUs such as Core i5-11400F may dip below 30 FPS in heavy scenes unless using 720p/540p and Stability Mode)
-- **GPU:** Vulkan 1.3 capable GPU with 8 GB+ VRAM (e.g., RTX 3060 / RX 6600 XT / Intel Arc; use **Faster lighting** and FSR / DLSS / XeSS or 720p/540p on mid-range cards)
-- **RAM:** 16 GB (32 GB recommended for smoother shader caching)
-
-### 60+ FPS with Frame Generation (Recommended)
-- **OS:** Windows 10 / 11 (64-bit) or Linux
-- **CPU:** 6-core / 12-thread modern processor capable of holding 30+ native FPS (e.g., Ryzen 5 5600 / Core i5-12400 or better)
-- **GPU:** NVIDIA RTX 40/50-series (DLSS Frame Generation) or Vulkan 1.3 GPU (AMD FSR Frame Generation, 8 GB+ VRAM)
-- **RAM:** 16–32 GB
-
-### 60 FPS Native (without Frame Generation)
-- **OS:** Windows 10 / 11 (64-bit) or Linux
-- **CPU:** 8-core / 16-thread high single-thread processor (e.g., Ryzen 7 7700X / 7800X3D or Core i7-13700K+)
-- **GPU:** Vulkan 1.3 GPU, RTX 4060 Ti / 5060 or equivalent AMD GPU (with DLSS / FSR Quality or Balanced for 1440p)
-- **RAM:** 32 GB recommended
-
-**Controllers:** DualSense (HD haptics, controller speaker, light bar, adaptive triggers, motion sensors), DualShock 4, Xbox, Switch Pro and compatible pads, and generic pads (whichever pad you press becomes Player 1).
-
-## Screenshots
-
-### Gameplay
-![Sky Garden Gameplay](docs/screenshots/gameplay-skygarden.png)
-
-### Launcher
-| Home | Graphics |
+| ![Hoover](Docs/images/hoover.webp) | ![The galaxy map](Docs/images/galaxy.webp) |
 |---|---|
-| ![Home page](docs/screenshots/app-home.png) | ![Graphics page](docs/screenshots/app-graphics.png) |
-| **Controller** | **Advanced** |
-| ![Controller page](docs/screenshots/app-controller.png) | ![Advanced page](docs/screenshots/app-advanced.png) |
+| ![Az-Tech Trail](Docs/images/az-tech.webp) | ![Creamy Canyon](Docs/images/creamy-canyon.webp) |
 
-## Features & Progress
+The launcher says what each option does, what it costs and which one suits your PC. While it prepares the shaders, the eclipse is the
+progress bar.
 
-- **Upscaling & Frame Generation (NVIDIA & AMD):**
-  - **NVIDIA DLSS Super Resolution** (Quality / Balanced / Performance / DLAA) on any RTX GPU, **DLSS Frame Generation (2x)** on RTX 40-series+, **Multi Frame Generation (3x / 4x)** on RTX 50-series, **Adaptive Frame Generation**, and **NVIDIA Reflex**.
-  - **AMD FSR** upscaling (FSR 4 / 3.1 / 2) and **FSR Frame Generation** for AMD, Intel, and non-RTX GPUs. FSR 4.1.2 runs on Radeon RX 9000 and, through the AMD FSR SDK 2.4 runtime's INT8 model, on RX 6000 / 7000 (verified on an RX 6800 XT); other GPUs get FSR 3.1.
-- **60+ FPS & Real-Time Game Speed:** Full real-time game speed at any frame rate (no slow motion below 60 FPS), with stable cloth and physics simulation.
-- **Pre-Launch Shader Prep & Stability:** Smooth shader preparation before gameplay, VSync default, and stability guards. Advanced > Shader preparation picks **Normal** (the quick default) or **Advanced**, which also prepares the pipelines of bosses, hero levels, later stretches and ray-traced lighting (about 2 s more once Normal is done; Prepare now runs what is missing).
-- **Windows & Native Linux Support:** Full Windows launcher (`AstroHybrid.exe`) with built-in auto-updater and **RecompLauncher** integration, plus native Linux support.
-- **Ultrawide Display Support:** Native 21:9 and 32:9 ultrawide render-space support.
-- **Window Size:** Graphics > Advanced > Window size sets the windowed size apart from Resolution (Automatic fits the screen, or 360p to 2160p at the shape of the Resolution). Resolution also offers 1920x1200 when the display lists it. The picture keeps its aspect ratio with bars, the window is fitted to the desktop's usable area, and `F11` restores the windowed size and position. Runtime variables: `KYTY_GPU_WINDOW_WIDTH` / `KYTY_GPU_WINDOW_HEIGHT` (0 or unset: Automatic).
-- **Native HDR10:** Graphics > HDR shows the game's own HDR (PQ, BT.2020) tone mapped to your display's real peak, with true black on OLED. It starts Off; Automatic turns it on when Windows HDR is on for the primary display. Peak, full-screen brightness, paper white and black can be calibrated on a PS5-style screen. With HDR off nothing changes. See [Docs/HDR.md](Docs/HDR.md) and the Spanish guide [Docs/HDR_ES.md](Docs/HDR_ES.md).
-- **Standalone ZArchive, PS5 Package & Mods Support:** Supports standard dump folders, `app0.zar` within them, and standalone `.zar` files with quick required-entry validation, plus a dedicated `mods` folder.
-- **PS5 fake packages and images (`.pkg`, `.ffpfsc`, `.ffpfs`, `.ffpkg`, `.exfat`; Windows):** The game streams its files straight from the file. Only the startup files are extracted, and the file is never unpacked or copied ([Docs/PKG.md](Docs/PKG.md)).
-- **Built-in Performance Overlay:** Shows both on-screen FPS and native game FPS (`F2`). Use `Shift+F2` for the detailed view, including the [effective render resolution](Docs/RENDER_RESOLUTION.md). `F11` / `Alt+Enter` toggles fullscreen; `Alt+F4` or holding `L1 + R1 + Options` (`LB + RB + Start` on Xbox) for 1.5 s exits cleanly.
-- **Optional Gameplay Cheats:** Invincibility, Infinite Glide, Jump Height, Movement Speed and Coin Multiplier, configured on the launcher's **Cheats** tab and changed in game with **F10**. All Off by default; see [Docs/CHEATS.md](Docs/CHEATS.md).
-- **Laptop / Hybrid GPU Support:** Automatically detects discrete GPUs on Optimus / dual-GPU laptops and lets you pick your Vulkan adapter in Graphics settings.
-- **Local Trophies:** A Trophies page lists the game's trophies with your progress and shows an in-game notification for each new one, no PSN account or key needed ([details](Docs/TROPHIES.md)).
-- **Full Controller Support:**
-  - **DualSense:** HD haptics, controller speaker, adaptive triggers (adjustable strength), light bar, and gyro/accelerometer motion.
-  - **DualShock 4, Xbox, Switch Pro & Generic Pads:** Full support with customizable vibration strength, Switch gyro calibration, and right-stick tilt/motion controls.
-  - **Controller Prompts:** Controller page → Preferred Controller → Controller Prompts switches the in-game button icons and Accessibility button text (31 languages) between PlayStation (default) and Xbox. The choice is independent of the pad you use and is applied on the next start: the launcher writes the patched files to `mods/`, so the dump and your own mods are left untouched. Verified with PPSA21564 01.007.000 and PPSA21567 01.019.000 (face buttons, L1/L2/R1/R2, discovery prompts, and Accessibility button text); the D-pad, touch pad, microphone icons, and pre-rendered tutorial videos are unchanged.
+| ![The Graphics page](Docs/images/launcher-graphics.webp) | ![Preparing the shaders](Docs/images/launcher-shaders.webp) |
+|---|---|
 
-## Notes on Upscaling & Frame Generation
+## Installing
 
-- **NVIDIA DLSS Super Resolution & Reflex:** Any NVIDIA RTX GPU.
-- **NVIDIA DLSS Frame Generation:** RTX 40-series or newer (3x / 4x Multi Frame Generation requires RTX 50-series).
-- **AMD FSR Upscaling & Frame Generation:** Supported across Vulkan 1.3 GPUs (AMD, NVIDIA, Intel).
-- **Intel XeSS Super Resolution** (Graphics page → Upscaling → Intel XeSS, `ASTROHYBRID_XESS=1`; Kyty patch
-  0064): replaces the game's temporal upscale pass, on the XMX engines of Intel Arc (cards, and the Arc
-  graphics of Lunar Lake / Panther Lake such as Arc 140V and Arc B390) and through DP4a on most other GPUs.
-  Needs `libxess.dll` (XeSS SDK 2.0 or newer, [github.com/intel/xess](https://github.com/intel/xess)) next to
-  the game or in the install folder; tested with 2.0.2 on an Arc B390. XeSS frame generation and Xe Low
-  Latency are D3D12-only in the SDK, so they are not available here; best settings pick XeSS on Intel Arc
-  and Iris Xe.
-- **GPU statistics in the overlay on Windows** (Kyty patch 0063): utilization (busiest engine, the game's own
-  share), dedicated / shared memory, clock, power and temperature of the GPU the renderer uses, on every
-  vendor (Intel Graphics Control Library on Intel, D3DKMT on NVIDIA / AMD, SoC temperature from ACPI on
-  integrated GPUs). Before, Windows showed "GPU n/a".
-- **AMD FSR Frame Generation on Intel Arc** (Kyty patch 0065): GPUs with a single graphics queue take FSR's
-  three queues from a compute family that presents, and FSR's oversized descriptor pools (which Intel's
-  driver refused, so the context was never created) are reduced. Tested on an Arc B390 with XeSS: 46 FPS
-  on screen with the game at 23 FPS.
-- Frame Generation is active while the game window is focused. Do not combine it with NVIDIA Smooth Motion.
+1. **[Download](https://github.com/mauroalvare/astroport-deluxe/releases) the .zip and extract it** in a folder of your own, not inside
+   Program Files. It needs 5 GB free.
+2. **Open `AstroHybrid.exe`.** Windows may warn that it does not know the program, because it is not signed: choose **More info**, then
+   **Run anyway**. You can compare the file you downloaded with `SHA256SUMS`, next to it.
+3. **Choose your copy of the game**: the folder that has `eboot.bin`, or a `.zar` file. The launcher checks it and prepares the game in about
+   two minutes. It never changes your copy.
+4. **Press Play.** The first time, the shaders are prepared: two minutes more. After that, the game opens in a few seconds.
 
-## Status
+**If you have AstroHybrid**, extract this version over its folder and accept replacing the files. Your progress, settings and shaders stay.
 
-Work in progress, personal research project. Not affiliated with or endorsed by Sony Interactive Entertainment, Team ASOBI, NVIDIA, or AMD. Astro Bot is a trademark of its owners; NVIDIA, DLSS, and Reflex are trademarks of NVIDIA; AMD and FidelityFX / FSR are trademarks of AMD.
+**On Linux**, extract the `.tar.gz` and open `AstroHybrid`. The [Linux guide](Docs/LINUX.md) has what each distribution needs.
+
+**Updates** are downloaded while you use the launcher, checked, and installed when you close it. In **Installation** you can choose to only be
+told, or go back to an earlier version.
+
+## Requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| System | Windows 10 or Linux, 64-bit | Windows 11 |
+| Processor | 6 cores: Ryzen 5 5600, Core i5-12400 | 8 cores: Ryzen 7 7700X, Core i7-13700K |
+| Graphics | 8 GB with Vulkan 1.3: RTX 3060, RX 6600 XT | GeForce RTX with 12 GB or more |
+| Memory | 16 GB | 32 GB |
+| Disk | 5 GB, besides your copy | the same, on an SSD |
+
+The game has to be **PPSA21567, version 01.019**. Others are accepted, but they were not tested. The minimum comes from the original project:
+here it could only be measured on one PC.
+
+DLSS works on every GeForce RTX, and its frame generation from the RTX 40 on. FSR works on any card, and XeSS on the Intel ones.
+
+## Known problems
+
+- **Crash Site at night**, with a nearly complete save, does not hold 30 FPS with DLAA at 3440 × 1440 on a 16 GB card, and stops for up to
+  1.2 seconds. With DLSS Quality it holds.
+- **AMD and Intel cards, cards with less than 16 GB and playing on Linux** could not be tested. If you try them,
+  [tell how it went](https://github.com/mauroalvare/astroport-deluxe/issues/new/choose).
+- With NVIDIA's frame generation, VSync does nothing and the picture may break in horizontal strips. Rarely, turning it on closes the game.
+- Without preparing the shaders, the first visit to each level stops for several seconds.
+- One of the last fights closed the game once in five tries.
+- On 32:9 screens, three scenes are cut at the sides, and a thin line may show at the edges.
+- DLAA does nothing with the internal resolution fixed at 1080p.
+- The game in a `.pkg` cannot be read: use the folder or a `.zar`.
+
+If something else fails, open **Installation** in the launcher, choose **Save a report** and attach it to an
+[issue](https://github.com/mauroalvare/astroport-deluxe/issues/new/choose). It has no personal data.
+
+## Building
+
+[Docs/BUILDING.md](Docs/BUILDING.md) goes from a clean clone to the package. For the launcher alone the .NET 8 SDK is enough:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Tools\windows\build.ps1 launcher
+```
+
+[Source/README.md](Source/README.md) has the exact source of every program in the download: the commits of KytyPS5 and AnyPS5 and the patches
+applied to them. [CONTRIBUTING.md](CONTRIBUTING.md) tells how to propose a change.
+
+## Credits
+
+Astroport Deluxe is based on **[AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot)**, by imnotsharingmyname and its
+contributors. If this is useful to you, [support its author](https://ko-fi.com/justhappyguy).
+
+The engines are **[KytyPS5](https://github.com/Jetsku/KytyPS5)**, which draws, and **[AnyPS5](https://github.com/boykopovar/AnyPS5)**, which
+stands in for the console's system. Both are under the GPL-2.0.
+
+This version adds work by:
+
+| | |
+|---|---|
+| [LLMLevi](https://github.com/LLMLevi) | FSR options, AMD frame generation, keeping the shaders |
+| [ODevStudio](https://github.com/ODevStudio) | keeping the shaders across driver updates, volume of the DualSense speaker |
+| [Randomgamerw](https://github.com/Randomgamerw) | physics fixes, the twelve settings for the scenery |
+| [saulob](https://github.com/saulob) | four cheats |
+| [Majed-allababedi](https://github.com/Majed-allababedi) | Arabic text |
+| [xXJSONDeruloXx](https://github.com/xXJSONDeruloXx) | a crash with many characters on screen |
+| [innateessence](https://github.com/innateessence) | tools for testing levels |
+| [GrimacingSoftly](https://github.com/GrimacingSoftly) | fewer stutters |
+| [Xarishark](https://github.com/Xarishark) | RecompLauncher support |
+
+[NOTICE](NOTICE) has the rest, and the history of the repository keeps the author of every change.
+
+## Legal
+
+The repository and the downloads contain no files of the game. Not affiliated with or endorsed by Sony Interactive Entertainment, Team ASOBI,
+NVIDIA, AMD, Intel or the original project. Astro Bot and PlayStation are trademarks of Sony Interactive Entertainment.
+
+KytyPS5 and AnyPS5 are under the GPL-2.0. The code that comes from AstroHybrid has no licence of its own: its [notice](NOTICE) asks to be kept
+and credited. Third-party components have theirs in [licenses](licenses).
