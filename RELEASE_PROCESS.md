@@ -31,11 +31,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools\release\make_release.p
 `make_release.ps1` refuses a `kyty_gpu.dll` built from another patch series, a launcher of another version, and anything that comes from
 a game copy or from a play session. It leaves the zip and its `.sha256` in `Build\releases`.
 
+## Making the Linux package
+
+Run the workflow **Linux** by hand with "package" on. It builds the renderer, the modules, FSR 3.1 and the native launcher, puts them
+together with `Tools/release/make_release_linux.sh`, tries the result on a clean folder, and attaches it to the release named in
+`release_tag`.
+
 ## Before publishing
 
 - Install the zip in an empty folder, prepare the game, play and close.
 - Extract it over a copy of the version before: progress, settings and shaders have to stay.
-- Run the tests: `dotnet test Tests/AstroHybrid.App.Tests -c Release`.
+- The workflows **Windows** and **Linux** have to pass. Here: `dotnet test Tests/AstroHybrid.App.Tests -c Release` and
+  `dotnet test Tests/AstroHybrid.Linux.Tests -c Release`.
 
 ## Publishing
 

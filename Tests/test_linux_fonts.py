@@ -31,10 +31,10 @@ class LinuxSystemFontsTests(unittest.TestCase):
         ):
             self.assertIn(needle, text)
 
-    def test_build_linux_workflow_bundles_anyps5_fonts(self):
-        workflow = (REPO_ROOT / ".github" / "workflows" / "build-linux.yml").read_text(encoding="utf-8")
-        self.assertIn("Tools/linux/get-fonts.sh", workflow)
-        self.assertIn("Build/RunHybrid/anyps5-fonts", workflow)
+    def test_the_linux_package_has_the_fonts(self):
+        script = (REPO_ROOT / "Tools" / "release" / "make_release_linux.sh").read_text(encoding="utf-8")
+        self.assertIn("Tools/linux/get-fonts.sh", script)
+        self.assertIn("Build/RunHybrid/anyps5-fonts", script)
 
     def test_configure_system_fonts_falls_back_to_root_fonts_dir(self):
         mod = load_module("astrohybrid_linux_fonts", REPO_ROOT / "Tools" / "linux" / "astrohybrid.py")

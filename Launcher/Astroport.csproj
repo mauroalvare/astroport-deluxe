@@ -12,6 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Logo/astroport.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -36,7 +37,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.23" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
-    <AvaloniaResource Include="Assets/**" Exclude="Assets/**/*.txt" />
+    <AvaloniaResource Include="Assets/**" Exclude="Assets/**/*.txt;Assets/**/*.svg" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AstroHybrid.App.Tests;AstroHybrid.Linux.Tests" />

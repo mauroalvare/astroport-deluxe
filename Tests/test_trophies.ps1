@@ -1,6 +1,6 @@
-# Headless checks of the trophy feature: the launcher's code on synthetic packages (package, progress, list, settings,
-# preview), the native notification model and host relay (compiled from the patches themselves, so a clean clone
-# needs no build tree), and a scan that the temporary diagnostics are gone. Nothing from the game is used, no
+# Headless checks of the native side of the trophies: the notification model and the host relay (compiled from the
+# patches themselves, so a clean clone needs no build tree), and a scan that the temporary diagnostics are gone. The
+# launcher's code is checked by AstroHybrid.App.Tests (TrophyTests). Nothing from the game is used, no
 # window opens and no sound plays. Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File Tests\test_trophies.ps1 [-Strict]
 # -Strict turns a native check that cannot run (compiler missing) into a failure.
@@ -52,9 +52,7 @@ try {
     $forbidden = @('DEBUG' + '_SAULO', 'ASTROHYBRID_DEBUG' + '_TROPHIES', 'DebugTro' + 'phies', 'SDLK_' + 'F5', 'RequestDebug' + 'Preview')
     $scan = @(
         'Source\anyps5\0041-*.patch', 'Source\kyty-hybrid\0098-*.patch', 'Docs\TROPHIES.md', 'README.md',
-        'AstroHybrid.App\Services\Trophies\*.cs', 'AstroHybrid.App\ViewModels\TrophiesViewModel.cs', 'AstroHybrid.App\Views\Troph*',
-        'AstroHybrid.App.Avalonia\Views\Troph*', 'AstroHybrid.App\Services\LauncherService.cs', 'AstroHybrid.App.Avalonia\Services\Backend.cs',
-        'Tests\TrophyTests.cs', 'work\build.ps1', 'work\kyty-features.ps1'
+        'AstroHybrid.App\Services\Trophies\*.cs', 'AstroHybrid.App\Services\LauncherService.cs', 'Launcher\Ui\TrophiesPage.cs'
     ) | ForEach-Object { Get-ChildItem -Path (Join-Path $root $_) -File -ErrorAction SilentlyContinue }
     $hits = @()
     foreach ($file in $scan) {
@@ -64,50 +62,8 @@ try {
     if ($hits.Count -gt 0) { throw "temporary trophy diagnostics are still present: $($hits -join '; ')" }
     Write-Output "no temporary trophy diagnostics in $(@($scan).Count) files"
 
-    # --- launcher code
-    $roslyn = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio', 'C:\Program Files (x86)\Microsoft Visual Studio' -Recurse -Filter csc.exe -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -like '*\MSBuild\Current\Bin\Roslyn\csc.exe' } | Select-Object -First 1
-    if ($null -eq $roslyn) { throw 'Roslyn csc.exe not found (install the Visual Studio .NET desktop build tools)' }
     $bin = Join-Path $temp 'bin'
     New-Item -ItemType Directory -Path $bin | Out-Null
-    $nuget = Join-Path $env:USERPROFILE '.nuget\packages'
-    foreach ($package in 'system.text.json', 'microsoft.bcl.asyncinterfaces', 'system.buffers', 'system.memory', 'system.numerics.vectors',
-                         'system.runtime.compilerservices.unsafe', 'system.text.encodings.web', 'system.threading.tasks.extensions', 'system.valuetuple') {
-        $dll = Get-ChildItem (Join-Path $nuget $package) -Recurse -Filter ($package + '.dll') -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match '\\lib\\(net462|net461|net47|net48|netstandard2\.0)\\' } | Sort-Object { [version]($_.FullName -replace '^.*\\packages\\[^\\]+\\([^\\]+)\\.*$', '$1') } | Select-Object -Last 1
-        if ($null -eq $dll) { throw "$package is not in the NuGet cache; run 'dotnet restore AstroHybrid.App' once" }
-        Copy-Item $dll.FullName $bin
-    }
-    $redirects = foreach ($dll in Get-ChildItem $bin -Filter *.dll) {
-        $name = [Reflection.AssemblyName]::GetAssemblyName($dll.FullName)
-        $token = ($name.GetPublicKeyToken() | ForEach-Object { $_.ToString('x2') }) -join ''
-        "<dependentAssembly><assemblyIdentity name=`"$($name.Name)`" publicKeyToken=`"$token`" culture=`"neutral`"/><bindingRedirect oldVersion=`"0.0.0.0-$($name.Version)`" newVersion=`"$($name.Version)`"/></dependentAssembly>"
-    }
-    Set-Content (Join-Path $bin 'TrophyTests.exe.config') "<configuration><runtime><assemblyBinding xmlns=`"urn:schemas-microsoft-com:asm.v1`">$($redirects -join '')</assemblyBinding></runtime></configuration>"
-    $refs = Get-ChildItem $bin -Filter *.dll | ForEach-Object { "/r:$($_.FullName)" }
-    $facade = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\Facades\netstandard.dll'
-    if (-not (Test-Path -LiteralPath $facade)) { $facade = Join-Path $nuget 'microsoft.netframework.referenceassemblies.net48\1.0.3\build\.NETFramework\v4.8\Facades\netstandard.dll' }
-    if (-not (Test-Path -LiteralPath $facade)) { throw '.NET Framework 4.8 netstandard facade is missing' }
-    $refs += "/r:$facade"
-    $sources = @(
-        'AstroHybrid.App\Services\Trophies\TrophyPackage.cs',
-        'AstroHybrid.App\Services\Trophies\TrophyProgress.cs',
-        'AstroHybrid.App\Services\Trophies\TrophyCatalog.cs',
-        'AstroHybrid.App\Services\Trophies\TrophyNotificationOptions.cs',
-        'AstroHybrid.App\Services\Trophies\TrophyNotifications.cs',
-        'AstroHybrid.App\Services\RumbleSetting.cs',
-        'AstroHybrid.App\Models\AppSettings.cs',
-        'AstroHybrid.App\Models\CheatCatalog.cs',
-        'AstroHybrid.App\Models\PresentationOptions.cs',
-        'AstroHybrid.App\Models\WindowSizeOptions.cs',
-        'Tests\TrophyTests.cs'
-    ) | ForEach-Object { Join-Path $root $_ }
-    & $roslyn.FullName /nologo /target:exe /langversion:latest /nullable:enable /warnaserror+ /nowarn:1701,1702 "/out:$bin\TrophyTests.exe" $refs $sources
-    if ($LASTEXITCODE -ne 0) { throw "csc failed ($LASTEXITCODE)" }
-    $data = Join-Path $temp 'data'
-    New-Item -ItemType Directory -Path $data | Out-Null
-    & "$bin\TrophyTests.exe" $data
-    if ($LASTEXITCODE -ne 0) { throw "trophy checks failed ($LASTEXITCODE)" }
 
     # --- Kyty notification model, extracted from the patch
     $kytyPatch = (Get-ChildItem (Join-Path $root 'Source\kyty-hybrid') -Filter '0*-feat-hybrid-trophy-notifications-*.patch' | Select-Object -First 1).FullName

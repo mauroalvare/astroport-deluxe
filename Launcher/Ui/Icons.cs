@@ -4,6 +4,32 @@ using Avalonia.Media;
 
 namespace Astroport.Ui;
 
+/// <summary>The mark of Astroport Deluxe without its tile. Same shapes as Tools/launcher/logo.</summary>
+public sealed class Emblem : Control
+{
+    private static readonly Geometry s_gate = Geometry.Parse("M0 174V86A86 86 0 0 1 172 86V174H139V86A53 53 0 0 0 33 86V174Z");
+    private static readonly IBrush s_light = new LinearGradientBrush
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(Look.Apricot, 0), new GradientStop(Look.Vermilion, 1) },
+    }.ToImmutable();
+
+    public Emblem(double size = 24)
+    {
+        (Width, Height) = (size * 172 / 174, size);
+        IsHitTestVisible = false;
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        using (context.PushTransform(Matrix.CreateScale(Height / 174, Height / 174)))
+        {
+            context.DrawGeometry(s_light, null, s_gate);
+            context.DrawEllipse(Look.Fill(Look.Cream), null, new Point(86, 86), 35, 35);
+        }
+    }
+}
+
 /// <summary>The launcher's own drawings, on a 24-unit grid with one line weight. Solid parts are lit, lines are not.</summary>
 public sealed class Icon : Control
 {

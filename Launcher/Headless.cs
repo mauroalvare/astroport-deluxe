@@ -8,7 +8,7 @@ namespace Astroport;
 
 /// <summary>
 /// The launcher's work without its window, for RecompLauncher and for scripts. Same arguments and exit codes as AstroHybrid:
-/// --setup "copy", --play, --prepare-shaders [--force] [--normal|--advanced] [--retry], --remove-game.
+/// --setup "copy", --play, --prepare-shaders [--force] [--normal|--advanced] [--retry], --remove-game. And --check, which tells what is here.
 /// </summary>
 internal static class Headless
 {
@@ -25,6 +25,7 @@ internal static class Headless
             ["--play"] => Play().GetAwaiter().GetResult(),
             ["--prepare-shaders", ..] => Shaders(args).GetAwaiter().GetResult(),
             ["--remove-game"] => Remove().GetAwaiter().GetResult(),
+            ["--check"] => Check(),
             _ => null,
         };
     }
@@ -128,6 +129,23 @@ internal static class Headless
     {
         try { await new InstallationManager(Program.FindRoot()).UninstallAsync(); return 0; }
         catch (Exception ex) { Log.Write("--remove-game: " + ex); return 2; }
+    }
+
+    /// <summary>What this installation has, one thing per line, for scripts and for the package's own test. Changes nothing.</summary>
+    private static int Check()
+    {
+        var root = Program.FindRoot();
+        var install = new InstallationManager(root).GetInstallationStateAsync().GetAwaiter().GetResult();
+        Tell("Astroport Deluxe " + Desktop.Version);
+        Tell("Folder: " + root);
+        Tell("Game: " + (install.IsInstalled ? "ready" : "not prepared"));
+#if !WINDOWS
+        var fsr = new Linux.LinuxGame(root).InspectFsr();
+        Tell("Renderer: " + (fsr.RuntimeSupported ? "FSR supported" : "FSR not supported, " + fsr.RuntimeMessage));
+        Tell($"FSR 3.1: {fsr.Fsr3.State}, {fsr.Fsr3.Message}");
+        Tell($"FSR 4.1: {fsr.Fsr4.State}, {fsr.Fsr4.Message}");
+#endif
+        return 0;
     }
 
     /// <summary>To whoever listens; nobody may.</summary>

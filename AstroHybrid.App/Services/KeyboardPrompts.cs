@@ -457,7 +457,7 @@ namespace AstroHybrid.App.Services
 
         private static readonly Lazy<SKTypeface> Font = new Lazy<SKTypeface>(LoadFont);
 
-        // Selawik Bold (SIL OFL, AstroHybrid.App.Avalonia/Assets/Fonts), embedded so the prompts look the
+        // Selawik Bold (SIL OFL, AstroHybrid.App/Resources), embedded so the prompts look the
         // same on every PC.
         private static SKTypeface LoadFont()
         {

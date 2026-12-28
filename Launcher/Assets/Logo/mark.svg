@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="42 38 172 174">
+  <defs>
+    <linearGradient id="gate" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc796"/><stop offset="1" stop-color="#ff5a38"/></linearGradient>
+  </defs>
+  <path d="M42 212V124A86 86 0 0 1 214 124V212H181V124A53 53 0 0 0 75 124V212Z" fill="url(#gate)"/>
+  <circle cx="128" cy="124" r="35" fill="#fff0dc"/>
+</svg>

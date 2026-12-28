@@ -64,7 +64,7 @@ ASSETS = [
     ("nx_ui_btn_basic_09.gnfp", "LB", "auto", None),
 ]
 
-FONT = Path(__file__).resolve().parents[2] / "AstroHybrid.App.Avalonia" / "Assets" / "Fonts" / "selawkb.ttf"
+FONT = Path(__file__).resolve().parents[2] / "AstroHybrid.App" / "Resources" / "selawkb.ttf"
 WEIGHTS = np.array([0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64], dtype=np.int32)
 
 

@@ -39,6 +39,7 @@ public sealed class Shell : Window
     {
         Current = this;
         Title = "Astroport Deluxe";
+        Icon = new WindowIcon(AssetLoader.Open(new Uri($"avares://AstroHybrid/Assets/Logo/astroport.{(OperatingSystem.IsWindows() ? "ico" : "png")}")));
         Width = 1320; Height = 790;
         MinWidth = 1080; MinHeight = 640;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -505,6 +506,7 @@ public sealed class Header : Panel
             _nav.Children.Add(item);
         }
         var middle = new Panel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { _light, _nav } };
+        Children.Add(new Emblem { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(26, 0, 0, 0) });
         Children.Add(middle);
         var find = new IconButton("search", new Say("Find an option (Ctrl + F)"), 36, 19) { Margin = new Thickness(6, 0, 0, 0) };
         find.Clicked += shell.Search;

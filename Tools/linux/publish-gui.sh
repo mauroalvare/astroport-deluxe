@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
-# Publish a self-contained Linux launcher under dist/astrohybrid-gui.
+# Publish the launcher for Linux under dist/launcher: one native program and the two libraries that draw it.
+# It needs the .NET 8 SDK, clang and the zlib headers (zlib1g-dev on Ubuntu, zlib on Arch, zlib-devel on Fedora).
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-PROJECT="$ROOT/AstroHybrid.App.Avalonia/AstroHybrid.App.Avalonia.csproj"
-OUT="$ROOT/dist/astrohybrid-gui"
+OUT="${1:-$ROOT/dist/launcher}"
 
-version_args=()
-if [[ -n "${ASTROHYBRID_PACKAGE_VERSION:-}" ]]; then
-  version_args+=("-p:Version=$ASTROHYBRID_PACKAGE_VERSION")
-fi
-
-dotnet publish "$PROJECT" "${version_args[@]}" -c Release -r linux-x64 --self-contained true \
-  -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false \
-  -o "$OUT"
+dotnet publish "$ROOT/Launcher/Astroport.csproj" -c Release -r linux-x64 -p:DebugSymbols=false -o "$OUT"
+cp "$ROOT/Launcher/Assets/Logo/astroport.png" "$OUT/"
 echo "published $OUT"

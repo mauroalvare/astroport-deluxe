@@ -1,8 +1,8 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "Astro Bot (AstroHybrid)",
-  "repo": "imnotsharingmyname/pcportastrobot",
+  "name": "Astro Bot (Astroport Deluxe)",
+  "repo": "mauroalvare/astroport-deluxe",
   "game": {
     "kind": "folder",
     "label": "Your decrypted PS5 dump folder of Astro Bot, with eboot.bin, sce_sys and data (or app0.zar) inside (PPSA21567, v01.019.000 or v01.007.000).",

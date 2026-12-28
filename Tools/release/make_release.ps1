@@ -40,7 +40,7 @@ foreach ($file in 'Run-AstroHybrid.bat', 'Play-AstroBot.bat', 'Run-AstroHybrid-D
 $text = [IO.File]::ReadAllText((Join-Path $root 'Run-AstroHybrid-Linux.sh')) -replace "`r`n", "`n"
 [IO.File]::WriteAllText((Join-Path $stage 'Run-AstroHybrid-Linux.sh'), $text, (New-Object Text.UTF8Encoding $false))
 $licences = 'ANGLE', 'Avalonia', 'SkiaSharp', 'ZstdSharp', 'dotnet' | ForEach-Object { "$_.license.txt" }
-foreach ($file in $licences + 'SkiaSharp.third-party.txt', 'dotnet.third-party.txt') { Copy-Item -LiteralPath (Join-Path $root "licenses\$file") (Join-Path $stage 'licenses') }
+foreach ($file in $licences + 'SkiaSharp.third-party.txt', 'dotnet.third-party.txt', 'Selawik.OFL.txt') { Copy-Item -LiteralPath (Join-Path $root "licenses\$file") (Join-Path $stage 'licenses') }
 Copy-Item (Join-Path $root 'Launcher\Assets\Fonts\OFL-*.txt') (Join-Path $stage 'licenses')
 
 # AnyPS5's relinker needs only the Universal C runtime that comes with Windows.

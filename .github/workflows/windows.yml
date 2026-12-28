@@ -1,0 +1,43 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "site/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Launcher
+        run: dotnet test Tests/AstroHybrid.App.Tests -c Release
+      - name: Texts of the ten languages
+        run: python Tools/launcher/texts.py
+      - name: Tools
+        run: python -m unittest discover -s Tests -p "test_*.py"
+
+  launcher:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Publish
+        run: dotnet publish Launcher/Astroport.csproj -c Release -r win-x64 -o Build/launcher
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-launcher
+          retention-days: 7
+          path: Build/launcher/

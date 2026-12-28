@@ -1,18 +1,15 @@
-"""Exercise the actual batch launcher with a harmless environment-printing executable."""
+"""Runs the real Run-AstroHybrid.bat with a harmless program in the place of the game, which prints what it was given."""
 import os
 import pathlib
 import shutil
 import subprocess
 import tempfile
+import unittest
 
-root = pathlib.Path(__file__).resolve().parents[1]
-work = pathlib.Path(tempfile.mkdtemp(prefix="launcher-smoke-", dir=root / "Build"))
-run = work / "Build" / "RunHybrid"
-run.mkdir(parents=True)
-shutil.copy2(root / "Run-AstroHybrid.bat", work / "Run-AstroHybrid.bat")
-shutil.copy2(root / "Build" / "RunHybrid" / "u59-preset.cmd", run / "u59-preset.cmd")
-source = work / "env.c"
-source.write_text(r'''
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+GCC = shutil.which("gcc")
+PRESET = next((p for p in (ROOT / "Build/RunHybrid/u59-preset.cmd", ROOT / "Source/hybrid/u59-preset.cmd") if p.is_file()), None)
+GAME = r"""
 #include <stdio.h>
 #include <stdlib.h>
 #include <windows.h>
@@ -31,17 +28,11 @@ int main(int argc, char** argv) {
     printf("\n");
     return 0;
 }
-''', encoding="ascii")
-compiler = root / "Tools" / "winlibs" / "mingw64" / "bin" / "gcc.exe"
-env = os.environ.copy()
-env["PATH"] = str(compiler.parent) + os.pathsep + env["PATH"]
-subprocess.run([str(compiler), str(source), "-o", str(run / "AstroBot.exe")],
-               env=env, check=True)
-for key in ("KYTY_DRAW_PREP_PRIORITY", "KYTY_DRAW_PREP_SPIN_US", "KYTY_DRAW_PREP_COLD_SPIN_US",
-            "ASTROHYBRID_DRAW_PREP_TUNING", "ASTROHYBRID_PRIORITY", "ASTROHYBRID_EXE",
-            "ASTROHYBRID_SKIP_INTRO", "ASTROHYBRID_SKIP_TO_TITLE"):
-    env.pop(key, None)
-cases = [
+"""
+CLEAN = ("KYTY_DRAW_PREP_PRIORITY", "KYTY_DRAW_PREP_SPIN_US", "KYTY_DRAW_PREP_COLD_SPIN_US",
+         "ASTROHYBRID_DRAW_PREP_TUNING", "ASTROHYBRID_PRIORITY", "ASTROHYBRID_EXE",
+         "ASTROHYBRID_SKIP_INTRO", "ASTROHYBRID_SKIP_TO_TITLE")
+CASES = [
     ("default", {}, ("2", "10", "5", "")),
     ("explicit-off", {"ASTROHYBRID_DRAW_PREP_TUNING": "0"},
      ("<unset>", "<unset>", "<unset>", "")),
@@ -54,14 +45,29 @@ cases = [
     ("both-skips", {"ASTROHYBRID_SKIP_INTRO": "1", "ASTROHYBRID_SKIP_TO_TITLE": "1"},
      ("2", "10", "5", "-skipIntro")),
 ]
-for name, values, expected in cases:
-    result = subprocess.run(["cmd.exe", "/d", "/c", "Run-AstroHybrid.bat"],
-                            cwd=work, env=env | values, capture_output=True, text=True)
-    assert result.returncode == 0, (name, result.stdout, result.stderr)
-    text = (work / "Logs" / "hybrid-run.out.log").read_text()
-    actual = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
-    assert tuple(actual[k] for k in ("priority", "spin", "cold", "args")) == expected, (name, actual)
-    assert actual["process"] == "32768", (name, actual)
-    print(name, "PASS", actual)
-shutil.rmtree(work, ignore_errors=True)
-print(f"{len(cases)}/{len(cases)} launcher cases passed")
+
+
+@unittest.skipUnless(os.name == "nt" and GCC and PRESET, "needs Windows, gcc in PATH and u59-preset.cmd in Build/RunHybrid")
+class HybridLauncherTests(unittest.TestCase):
+    def test_the_game_gets_what_was_asked(self):
+        env = {key: value for key, value in os.environ.items() if key not in CLEAN}
+        with tempfile.TemporaryDirectory(prefix="launcher-smoke-", ignore_cleanup_errors=True) as folder:
+            work = pathlib.Path(folder)
+            run = work / "Build" / "RunHybrid"
+            run.mkdir(parents=True)
+            shutil.copy2(ROOT / "Run-AstroHybrid.bat", work)
+            shutil.copy2(PRESET, run)
+            (work / "env.c").write_text(GAME, encoding="ascii")
+            subprocess.run([GCC, str(work / "env.c"), "-o", str(run / "AstroBot.exe")], check=True)
+            for name, values, expected in CASES:
+                with self.subTest(name):
+                    result = subprocess.run(["cmd.exe", "/d", "/c", str(work / "Run-AstroHybrid.bat")], cwd=work, env=env | values, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    lines = (work / "Logs" / "hybrid-run.out.log").read_text().splitlines()
+                    actual = dict(line.split("=", 1) for line in lines if "=" in line)
+                    self.assertEqual(tuple(actual[key] for key in ("priority", "spin", "cold", "args")), expected)
+                    self.assertEqual(actual["process"], "32768")
+
+
+if __name__ == "__main__":
+    unittest.main()

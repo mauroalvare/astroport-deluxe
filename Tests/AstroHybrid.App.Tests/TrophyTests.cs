@@ -7,25 +7,22 @@ using System.Text.Json;
 using System.Threading;
 using AstroHybrid.App.Models;
 using AstroHybrid.App.Services.Trophies;
+using Xunit;
 
-// Headless checks of the launcher's trophy code on synthetic packages; nothing from the game is used.
-static class TrophyTests
+namespace AstroHybrid.App.Tests;
+
+/// <summary>The launcher's trophy code on synthetic packages; nothing from the game is used.</summary>
+public sealed class TrophyTests : IDisposable
 {
+    private readonly string temp = Directory.CreateTempSubdirectory("astroport-trophies-").FullName;
+
+    public void Dispose() => Directory.Delete(temp, true);
+
     // std::filesystem::rename in AnyPS5's TrophyStore: an atomic replace of the record.
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     static extern bool MoveFileEx(string from, string to, int flags);
 
-    static int failures;
-    static int checks;
-    static string temp = "";
-
-    static void Check(bool condition, string what)
-    {
-        checks++;
-        if (condition) return;
-        failures++;
-        Console.WriteLine("FAIL " + what);
-    }
+    static void Check(bool condition, string what) => Assert.True(condition, what);
 
     static byte[] Ucp(IList<(string Name, byte[] Data)> files, uint magic = 0xB228C60A, int lengthBias = 0)
     {
@@ -90,7 +87,7 @@ static class TrophyTests
         ("trop0003.png", new byte[] { 0x89, 0x50, 0x4E, 0x47, 4, 5, 6 }),
     });
 
-    static string Root(string name, byte[]? package, string? unlocks = null, string? stats = null)
+    string Root(string name, byte[]? package, string? unlocks = null, string? stats = null)
     {
         var root = Path.Combine(temp, name);
         Directory.CreateDirectory(root);
@@ -107,7 +104,8 @@ static class TrophyTests
         return root;
     }
 
-    static void Metadata()
+    [Fact]
+    public void Metadata()
     {
         var package = TrophyPackage.Load(new MemoryUcpSource(ValidPackage()), "en-US");
         Check(package.Trophies.Count == 6 && package.Title == "Synthetic" && package.Language == "en-US", "valid package loads");
@@ -135,7 +133,8 @@ static class TrophyTests
         catch (EndOfStreamException) { Check(true, what); }
     }
 
-    static void Progress()
+    [Fact]
+    public void Progress()
     {
         Check(TrophyProgress.TickToLocalTime(63931758351176030UL)?.ToUniversalTime() == new DateTime(639317583511760300L, DateTimeKind.Utc), "AnyPS5 ticks are microseconds since 0001");
         Check(TrophyProgress.TickToLocalTime(63931758351176030UL)?.Year == 2026, "an unlock tick is a 2026 date");
@@ -188,7 +187,8 @@ static class TrophyTests
         Check(read == 200, "concurrent reads succeed (" + read + "/200)");
     }
 
-    static void Catalog()
+    [Fact]
+    public void Catalog()
     {
         var catalog = TrophyLoader.Load(Root("catalog", ValidPackage(), "3 63931726578379202\n1 63931758351176030\n"), null, 1).Catalog!;
         var masked = catalog.Rows.First(r => r.Id == 4);
@@ -207,7 +207,8 @@ static class TrophyTests
         Check(!masked.HasProgress, "a masked trophy shows no progress");
     }
 
-    static void Locations()
+    [Fact]
+    public void Locations()
     {
         var none = TrophyLoader.Load(Path.Combine(temp, "nothing"), null, 1);
         Check(none.Catalog == null && none.Message != null && none.Message.Contains("Installation"), "missing package explains what to do");
@@ -229,7 +230,8 @@ static class TrophyTests
         Check(pkgRes.Catalog?.Rows.Count == 6 && askedPkg == "sce_sys/trophy2/trophy00.ucp", "pkg entry fallback reads trophy package");
     }
 
-    static void Settings()
+    [Fact]
+    public void Settings()
     {
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var fresh = JsonSerializer.Deserialize<AppSettings>("{}", options)!;
@@ -249,7 +251,8 @@ static class TrophyTests
         Check(TrophyNotificationOptions.PositionKeys.Length == 6 && TrophyNotificationOptions.Durations.First() == 3 && TrophyNotificationOptions.Durations.Last() == 10, "choices");
     }
 
-    static void Notices()
+    [Fact]
+    public void Notices()
     {
         long total = TrophyNoticeTimeline.TotalMs(5);
         Check(total == 5000 && TrophyNoticeTimeline.TotalMs(1) == 3000 && TrophyNoticeTimeline.TotalMs(60) == 10000, "duration bounds");
@@ -274,18 +277,5 @@ static class TrophyTests
         Check(TrophyPreview.Cards(4, package, random).Count == 1, "random preview");
         var after = string.Join("|", Directory.GetFiles(trophyDir).Select(f => f + File.ReadAllText(f)));
         Check(before == after, "previews never write trophy progress");
-    }
-
-    static int Main(string[] args)
-    {
-        temp = args[0];
-        Metadata();
-        Progress();
-        Catalog();
-        Locations();
-        Settings();
-        Notices();
-        Console.WriteLine(failures == 0 ? "all " + checks + " trophy checks passed" : failures + " of " + checks + " trophy checks failed");
-        return failures == 0 ? 0 : 1;
     }
 }

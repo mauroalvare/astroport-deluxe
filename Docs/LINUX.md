@@ -1,9 +1,17 @@
 # Linux build and run
 
-Status: the native Linux hybrid runtime boots to the title screen, reaches the
-worldmap and the Crash Site tutorial, and renders through Kyty's Vulkan stack.
-The test machine is a CachyOS/Arch desktop with an AMD Radeon RX 9070 XT
-(RADV) and a Valve Steam Controller. The Windows build remains untouched.
+Status: in AstroHybrid 1.2.41, which this project comes from, the native Linux
+build was played on a CachyOS/Arch desktop with an AMD Radeon RX 9070 XT (RADV)
+and a Valve Steam Controller. Astroport Deluxe builds it, opens every page of its
+launcher and runs its tests on GitHub's Ubuntu machines, but nobody has played
+this version on Linux yet. If you do, please tell us how it went.
+
+## Playing
+
+Download `Astroport-Deluxe-<version>-Linux-x64.tar.gz` from the releases, extract
+it into a folder of its own and open `AstroHybrid`. Choose the folder of your copy
+of the game: the launcher prepares it and starts it. It needs `python3`. New
+versions come down by themselves. The rest of this page is for building.
 
 ## Requirements
 
@@ -16,6 +24,13 @@ The test machine is a CachyOS/Arch desktop with an AMD Radeon RX 9070 XT
 - Your own decrypted Astro Bot PPSA21567 dump, version 01.019.000 is tested.
   Extract it as `Game/PPSA21567-app`; game files are never committed.
 - About 200 GB free for the dump plus both build trees.
+
+## The launcher
+
+It is the same program as on Windows, `Launcher/Astroport.csproj`; what differs is
+in `Launcher/Linux`. `Tools/linux/publish-gui.sh` makes the native one of the
+package, and `Tools/release/make_release_linux.sh` puts the package together.
+`AstroHybrid --check` tells what an installation has.
 
 ## One-shot hybrid build
 
@@ -31,7 +46,7 @@ Then launch:
 
 ```sh
 Tools/linux/run.sh run --hybrid
-# or the GUI
+# or the launcher
 Tools/linux/launch-gui.sh
 ```
 
@@ -99,10 +114,10 @@ PipeWire can restore the game's stream into a desktop filter sink such as JamesD
 surround chain. Those filters add latency and make the audio sound late even when the game's own
 audio queue is small (the AudioOut2 trace shows about 53 ms unread in the tested build).
 
-`astrohybrid.py run --direct-audio` (and the GUI's Graphics page, which enables it by default) starts
+`astrohybrid.py run --direct-audio` (in the launcher, **Advanced > Straight to the output**, on by default) starts
 `Tools/linux/route-audio.py`. That helper waits for the game's PipeWire client, disconnects it from
 the filter sink and links `AstroBot:output_FL/FR` directly to the default sink. Pass
-`--audio-sink <name>` (or fill the sink field in the GUI) to select a specific sink. The helper is a
+`--audio-sink <name>` (or choose it in the launcher, just below) to select a specific sink. The helper is a
 no-op when `pactl`/`pw-link` are absent.
 
 For a quick manual check while the game is running:
@@ -117,7 +132,7 @@ for finding frame-rate drops in a long run.
 
 ## FSR upscaling (optional, off by default)
 
-Two upscalers are available, both opt-in and independent of Frame Generation. Pick one under **Graphics → Lighting, Upscaling & Frame Generation → Upscaling**:
+Two upscalers are available, both opt-in and independent of Frame Generation. Choose one in the launcher, in **Graphics > Upscaling**:
 
 | Option | Switch | Packaging / Requirements |
 |---|---|---|
@@ -173,8 +188,7 @@ RADV. It is opt-in and off by default.
 - FSR requires a Kyty build with the
   [optional Linux FSR hook](../Source/kyty-hybrid-linux/optional/0004-feat-linux-opt-in-FSR-4-1-2-upscale.patch).
   The default Linux build applies the patches in the parent directory. Use the source checkout for the provider build scripts.
-- Enable it in the launcher (**Graphics → Upscaling → FSR 4.1.2 - FidelityFX
-  (experimental)**) or with `ASTROHYBRID_FSR4=1 Tools/linux/run.sh run --hybrid`.
+- Enable it in the launcher (**Graphics > Upscaling**) or with `ASTROHYBRID_FSR4=1 Tools/linux/run.sh run --hybrid`.
   The launcher checks for both `libamd_fidelityfx_loader_vk.so` and
   `libamd_fidelityfx_upscaler_vk.so` under `Build/RunHybrid/fsr4`. The provider
   checks GPU support and loads its assets when the game runs.
@@ -194,8 +208,6 @@ RADV. It is opt-in and off by default.
 - NVIDIA DLSS Super Resolution, DLSS Frame Generation and Reflex. Those are
   Windows/NVIDIA runtime features; the Linux build uses the game's own temporal
   upscale by default, with the optional FSR 4.1.2 mode above.
-- The WPF launcher. `AstroHybrid.App` stays the Windows app; the Linux launcher
-  is `AstroHybrid.App.Avalonia`.
 - The Windows-only game byte patches (fixed 1080p etc.) can be applied later
   through the relinker's `--patches` option.
 
@@ -210,18 +222,5 @@ RADV. It is opt-in and off by default.
 - `APS5_GPU_ENGINE=kyty` is set by `astrohybrid.py run --hybrid`; launching
   `Build/RunHybrid/AstroBot` by hand needs it and `KYTY_GPU_HOST_MODULE`.
 - Audio sounds late: check `pw-link -l` for `AstroBot -> jamesdsp_sink` or another filter sink and
-  use `--direct-audio` (or the GUI's Audio option). `route-audio.py --sink <name>` can move a running
+  use `--direct-audio` (or the launcher's option). `route-audio.py --sink <name>` can move a running
   stream.
-
-## Upstream work
-
-The Linux changes are prepared as three PR tracks:
-
-- `pcportastrobot-linux` — build scripts, runtime layout, setup, Avalonia
-  launcher and documentation.
-- `AnyPS5` — guest-arena donation support, the Linux `dlopen` host-module path,
-  `KytyGpuGetNid`, and the APR staging fix.
-- `KytyPS5` — optional `kyty_gpu.so` embedding target, Linux guest-range
-  adoption, `dlopen` host loading and the build fixes.
-
-No game files or user-specific paths are part of any patch series.
