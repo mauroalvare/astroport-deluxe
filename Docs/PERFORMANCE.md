@@ -71,5 +71,5 @@ A session of 21 minutes through three levels and the map held 30.0 FPS without c
 
 ## Older measurements
 
-The original repository has a [table of FPS by level](https://github.com/imnotsharingmyname/pcportastrobot/blob/913df04/Docs/NATIVE_FPS_BY_LEVEL.md)
-by innateessence, made with another version, a Core i9-14900K and an RTX 5080.
+innateessence measured the [FPS of each level](https://github.com/imnotsharingmyname/pcportastrobot/blob/0dc61690ac16a442ded0197dc68a3505ab847d0f/Docs/NATIVE_FPS_BY_LEVEL.md)
+for [pull request 481](https://github.com/imnotsharingmyname/pcportastrobot/pull/481) of the original, with another version, a Core i9-14900K and an RTX 5080.
