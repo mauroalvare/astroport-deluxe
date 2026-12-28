@@ -16,6 +16,11 @@ on:
         required: false
         default: ""
 
+# A newer push makes the older build pointless.
+concurrency:
+  group: linux-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
 permissions:
   contents: write
 
@@ -79,7 +84,7 @@ jobs:
   build-anyps5:
     if: ${{ inputs.package }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -141,7 +146,7 @@ jobs:
   build-kyty-gpu:
     if: ${{ inputs.package }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
