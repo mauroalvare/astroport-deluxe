@@ -21,6 +21,12 @@ MOST = max(max(pair) for pair in FPS)
 SHOTS = ["sky-garden", "hoover", "galaxy", "az-tech", "creamy-canyon"]
 
 
+def halves(items):
+    """Two columns that stay put when one of their questions opens."""
+    middle = (len(items) + 1) // 2
+    return items[:middle], items[middle:]
+
+
 def text(value: str) -> str:
     return html.escape(value, quote=True)
 
@@ -64,7 +70,8 @@ def page(code: str, words: dict, names: dict, out: dict, site: str, stamp: str) 
             for name, place in zip(SHOTS, words["pictures.places"], strict=True)),
         "steps": "".join(f"<li><h3>{text(a)}</h3><p>{text(b)}</p></li>" for a, b in words["install.steps"]),
         "problems": "".join(f"<li>{text(p)}</li>" for p in words["problems"]),
-        "questions": "".join(f"<details><summary>{text(a)}</summary><p>{text(b)}</p></details>" for a, b in words["questions"]),
+        "questions": "".join(f"<div>{''.join(half)}</div>" for half in halves(
+            [f"<details><summary>{text(a)}</summary><p>{text(b)}</p></details>" for a, b in words["questions"]])),
         # The first visit goes to the language of the browser; the one chosen by hand is remembered.
         "redirect": "" if code != "en" else "<script>try{let k=" + json.dumps(LANGUAGES[1:]) + ",m=localStorage.getItem('language')||"
                     "navigator.languages.map(l=>l.slice(0,2).toLowerCase()).find(l=>l==='en'||k.includes(l));"
