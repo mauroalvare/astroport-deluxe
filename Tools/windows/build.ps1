@@ -152,11 +152,13 @@ function Build-Kyty {
 
 function Build-AnyPS5 {
     $python = Find-Program 'python.exe' 'Install Python 3.12.'
+    # WinLibs brings a CMake that cannot check the certificate of a download: the installed one is used.
+    $cmake = Find-Program 'cmake.exe' 'Install CMake.'
     $env:PATH = "$MinGW;$env:PATH"
     $folder = Join-Path $build 'anyps5'; $out = Join-Path $made 'prx'
-    Invoke-Checked cmake @('-S', $anyps5, '-B', $folder, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_C_COMPILER=gcc', '-DCMAKE_CXX_COMPILER=g++',
+    Invoke-Checked $cmake @('-S', $anyps5, '-B', $folder, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_C_COMPILER=gcc', '-DCMAKE_CXX_COMPILER=g++',
         "-DPython3_EXECUTABLE=$($python.Replace('\', '/'))", '-DBUILD_TESTING=OFF')
-    Invoke-Checked cmake @('--build', $folder, '--target', 'libs', 'relinker', '--parallel', "$Jobs")
+    Invoke-Checked $cmake @('--build', $folder, '--target', 'libs', 'relinker', '--parallel', "$Jobs")
     New-Item -ItemType Directory -Force $out | Out-Null
     Get-ChildItem -LiteralPath $out -File | Remove-Item
     Get-ChildItem -LiteralPath (Join-Path $folder 'core\libs\libs') -File | Where-Object { $_.Extension -in '.prx', '.dll' } | Copy-Item -Destination $out
