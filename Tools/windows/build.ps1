@@ -39,6 +39,30 @@ function Find-Program([string]$Name, [string]$Hint) {
     return $found.Source
 }
 
+# Everything the chosen steps need, looked for before the downloads and all listed at once.
+function Test-Needs([string[]]$Names) {
+    $missing = @()
+    if ($Names -contains 'sources' -and -not (Get-Command git.exe -ErrorAction SilentlyContinue)) { $missing += 'Git' }
+    if ($Names -contains 'kyty') {
+        foreach ($tool in 'clang-cl.exe', 'lld-link.exe', 'llvm-lib.exe', 'llvm-nm.exe', 'llvm-profdata.exe') {
+            if (-not (Test-Path -LiteralPath (Join-Path $LLVM $tool))) { $missing += "$tool in $LLVM`: pass the bin folder of LLVM 22.1.8 with -LLVM" }
+        }
+        if (-not $env:VULKAN_SDK) { $missing += 'the Vulkan SDK (VULKAN_SDK is not set: open a new console after installing it)' }
+        if (-not (Test-Path -LiteralPath (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'))) { $missing += 'Visual Studio 2022 Build Tools with the C++ workload' }
+    }
+    if (($Names -contains 'anyps5' -or $Names -contains 'package') -and -not (Test-Path -LiteralPath (Join-Path $MinGW 'g++.exe'))) {
+        $missing += "g++.exe in $MinGW`: pass the bin folder of WinLibs GCC 15.2.0 with -MinGW"
+    }
+    if ($Names -contains 'kyty' -or $Names -contains 'anyps5') {
+        foreach ($tool in 'python.exe', 'cmake.exe', 'ninja.exe') { if (-not (Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) { $missing += "$tool in the PATH" } }
+    }
+    if ($Names -contains 'launcher') {
+        $dotnet = Get-Command dotnet.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $dotnet -or -not (& $dotnet.Source --list-sdks)) { $missing += 'the .NET 8 SDK (dotnet.exe in the PATH)' }
+    }
+    if ($missing) { throw "This is missing (Docs/BUILDING.md says where to get it):`n  - $($missing -join "`n  - ")" }
+}
+
 # A clean checkout of <Commit> with the patches of <Series> on top.
 function Get-Patched([string]$Folder, [string]$Url, [string]$Commit, [string]$Series) {
     if (-not (Test-Path -LiteralPath (Join-Path $Folder '.git'))) { Invoke-Checked git @('-c', 'core.autocrlf=false', 'clone', $Url, $Folder) }
@@ -73,7 +97,6 @@ function Get-Sources {
 function Enter-VisualStudio {
     if ($env:VSCMD_ARG_TGT_ARCH -eq 'x64') { return }
     $where = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    if (-not (Test-Path -LiteralPath $where)) { throw 'Visual Studio 2022 Build Tools with the C++ workload are needed' }
     $studio = & $where -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (-not $studio) { throw 'Visual Studio 2022 Build Tools were found without the C++ workload' }
     foreach ($line in & cmd.exe /d /c "`"$studio\VC\Auxiliary\Build\vcvars64.bat`" >nul && set") {
@@ -93,14 +116,9 @@ function Set-KytyBuild([string]$Folder, [string]$ProfileData) {
 }
 
 function Build-Kyty {
-    foreach ($tool in 'clang-cl.exe', 'lld-link.exe', 'llvm-lib.exe', 'llvm-nm.exe', 'llvm-profdata.exe') {
-        if (-not (Test-Path -LiteralPath (Join-Path $LLVM $tool))) { throw "$tool is not in $LLVM`: pass the bin folder of LLVM 22.1.8 with -LLVM" }
-    }
     $python = Find-Program 'python.exe' 'Install Python 3.12.'
     Enter-VisualStudio
     $env:PATH = "$LLVM;$env:PATH"
-    if (-not $env:VULKAN_SDK) { throw 'The Vulkan SDK is needed (VULKAN_SDK is not set)' }
-    [void](Find-Program 'ninja.exe' 'Install Ninja.')
     $folder = Join-Path $build 'kyty'; $linked = Join-Path $build 'kyty-linked'; $out = Join-Path $made 'kyty'
     New-Item -ItemType Directory -Force $folder, $out | Out-Null
 
@@ -131,7 +149,6 @@ function Build-Kyty {
 }
 
 function Build-AnyPS5 {
-    if (-not (Test-Path -LiteralPath (Join-Path $MinGW 'g++.exe'))) { throw "g++.exe is not in $MinGW`: pass the bin folder of WinLibs GCC 15.2.0 with -MinGW" }
     $python = Find-Program 'python.exe' 'Install Python 3.12.'
     $env:PATH = "$MinGW;$env:PATH"
     $folder = Join-Path $build 'anyps5'; $out = Join-Path $made 'prx'
@@ -162,8 +179,9 @@ function New-Package {
 }
 
 $steps = [ordered]@{ sources = { Get-Sources }; kyty = { Build-Kyty }; anyps5 = { Build-AnyPS5 }; launcher = { Build-Launcher }; package = { New-Package } }
-foreach ($name in $steps.Keys) {
-    if ($Step -ne 'all' -and $Step -ne $name) { continue }
+$chosen = @($steps.Keys | Where-Object { $Step -eq 'all' -or $Step -eq $_ })
+Test-Needs $chosen
+foreach ($name in $chosen) {
     Write-Host "== $name"
     $path = $env:PATH
     try { & $steps[$name] } finally { $env:PATH = $path }
