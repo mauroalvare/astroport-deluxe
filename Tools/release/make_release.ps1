@@ -35,10 +35,12 @@ foreach ($file in 'AstroHybrid.exe', 'av_libglesv2.dll', 'libHarfBuzzSharp.dll',
 $inside = (Get-Item -LiteralPath (Join-Path $stage 'AstroHybrid.exe')).VersionInfo.FileVersion
 if ($inside -ne "$Version.0") { throw "AstroHybrid.exe is version $inside, not $Version`: publish the launcher again" }
 
-foreach ($file in 'Run-AstroHybrid.bat', 'recomplauncher.json', 'NOTICE') { Copy-Item -LiteralPath (Join-Path $root $file) $stage }
-# The start script for Linux with Wine, with LF line endings: bash fails on CRLF, which a Windows checkout may have.
-$text = [IO.File]::ReadAllText((Join-Path $root 'Run-AstroHybrid-Linux.sh')) -replace "`r`n", "`n"
-[IO.File]::WriteAllText((Join-Path $stage 'Run-AstroHybrid-Linux.sh'), $text, (New-Object Text.UTF8Encoding $false))
+# The same bytes from every checkout: line endings of Windows, and of Linux in the start script for Wine, which bash needs.
+foreach ($file in 'Run-AstroHybrid.bat', 'recomplauncher.json', 'NOTICE', 'Run-AstroHybrid-Linux.sh') {
+    $text = [IO.File]::ReadAllText((Join-Path $root $file)) -replace "`r`n", "`n"
+    if ($file -notlike '*.sh') { $text = $text -replace "`n", "`r`n" }
+    [IO.File]::WriteAllText((Join-Path $stage $file), $text, (New-Object Text.UTF8Encoding $false))
+}
 $licences = 'ANGLE', 'Avalonia', 'SkiaSharp', 'ZstdSharp', 'dotnet' | ForEach-Object { "$_.license.txt" }
 foreach ($file in $licences + 'SkiaSharp.third-party.txt', 'dotnet.third-party.txt', 'Selawik.OFL.txt') { Copy-Item -LiteralPath (Join-Path $root "licenses\$file") (Join-Path $stage 'licenses') }
 Copy-Item (Join-Path $root 'Launcher\Assets\Fonts\OFL-*.txt') (Join-Path $stage 'licenses')

@@ -796,7 +796,7 @@ namespace AstroHybrid.App.Services
             int effectiveAspectRatio = useSuperUltrawide ? 32 : useUltrawide ? 21 : 16;
             if (settings.Fixed4K || settings.Fixed1368p || settings.Fixed1080p)
             {
-                var source = env.TryGetValue("ASTROHYBRID_EXE", out string chosen) ? chosen : "AstroBot.exe";
+                var source = env.TryGetValue("ASTROHYBRID_EXE", out string? chosen) ? chosen : "AstroBot.exe";
                 string path = Path.Combine(runHybrid, source);
                 env["ASTROHYBRID_EXE"] = settings.Fixed4K
                     ? RenderResolutionPatcher.CreateScaled4KVariant(path, settings.RenderScalePercent, effectiveAspectRatio)
@@ -806,7 +806,7 @@ namespace AstroHybrid.App.Services
             }
             else if (useUltrawide)
             {
-                var source = env.TryGetValue("ASTROHYBRID_EXE", out string chosen) ? chosen : "AstroBot.exe";
+                var source = env.TryGetValue("ASTROHYBRID_EXE", out string? chosen) ? chosen : "AstroBot.exe";
                 string path = Path.Combine(runHybrid, source);
                 int defaultScale = RenderResolutionPatcher.DefaultUltrawideRenderScalePercent(settings.Upscale, settings.DlssQuality);
                 var nativeVariant = RenderResolutionPatcher.TryCreateUltrawideNativeVariant(path, defaultScale, effectiveAspectRatio);
@@ -818,7 +818,7 @@ namespace AstroHybrid.App.Services
 
             // Modded graphics dropdowns: bring the executable that is about to start to the chosen state.
             {
-                var target = env.TryGetValue("ASTROHYBRID_EXE", out string exeName) ? exeName : "AstroBot.exe";
+                var target = env.TryGetValue("ASTROHYBRID_EXE", out string? exeName) ? exeName : "AstroBot.exe";
                 AppendDebugLog(ModdedGraphics.Apply(Path.Combine(runHybrid, target), settings.ModdedGraphics));
             }
 
@@ -844,7 +844,7 @@ namespace AstroHybrid.App.Services
             if (features != null && features.GameStepAddress != 0)
                 env["ASTROHYBRID_GAME_STEP_ADDR"] = "0x" + features.GameStepAddress.ToString("x");
             bool physicsFixes = ForkPatches.FileHasFixes(Path.Combine(runHybrid,
-                env.TryGetValue("ASTROHYBRID_EXE", out string started) ? started : "AstroBot.exe"));
+                env.TryGetValue("ASTROHYBRID_EXE", out string? started) ? started : "AstroBot.exe"));
             AddGameStepRange(env, physicsFixes);
             try { new GameSetup(_rootDirectory).RecordPhysicsFixes(physicsFixes); }
             catch (Exception ex) { AppendDebugLog($"physics fixes not recorded: {ex.Message}"); }
