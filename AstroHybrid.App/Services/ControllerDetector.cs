@@ -137,14 +137,15 @@ namespace AstroHybrid.App.Services
             {
                 using var process = Process.Start(start);
                 if (process == null) return new List<ControllerInfo>();
-                var output = process.StandardOutput.ReadToEndAsync();
-                var errors = process.StandardError.ReadToEndAsync();
+                // Threads of their own: a busy PC could leave the shared ones waiting and lose the answer.
+                var output = Task.Factory.StartNew(process.StandardOutput.ReadToEnd, TaskCreationOptions.LongRunning);
+                var errors = Task.Factory.StartNew(process.StandardError.ReadToEnd, TaskCreationOptions.LongRunning);
                 if (!process.WaitForExit(timeoutMs))
                 {
                     try { process.Kill(); process.WaitForExit(1000); } catch (InvalidOperationException) { }
                     return new List<ControllerInfo>();
                 }
-                if (process.ExitCode != 0 || !output.Wait(1000) || !errors.Wait(1000) ||
+                if (process.ExitCode != 0 || !output.Wait(timeoutMs) || !errors.Wait(timeoutMs) ||
                     output.Result.Length > 65536) return new List<ControllerInfo>();
                 return (JsonSerializer.Deserialize(output.Result, CoreJson.Default.ListControllerInfo) ?? new List<ControllerInfo>())
                     .Where(c => c != null && c.IsConnected && !string.IsNullOrWhiteSpace(c.Name)).Take(16).ToList();
