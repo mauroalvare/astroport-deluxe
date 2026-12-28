@@ -6,22 +6,12 @@ namespace AstroHybrid.App.Models
     public static class PresentationOptions
     {
         public static readonly string[] FilterValues = { "bilinear", "area", "box" };
-        public static readonly string[] FilterLabels = {
-            "Bilinear (default)", "Area averaging", "Box averaging"
-        };
         public static readonly string[] DlssPresets = { "default", "E", "F", "J", "K", "L", "M" };
-        public static readonly string[] DlssPresetLabels = {
-            "NGX default", "Preset E", "Preset F", "Preset J", "Preset K", "Preset L", "Preset M"
-        };
         public const string SideFillVariable = "ASTROHYBRID_UW_16X9_SIDES";
-        public static readonly string[] SideFillLabels = { "Auto", "Black" };
         public static int SideFillIndex(int value) => value == 1 ? 1 : 0;
         public static string SideFill(int value) => SideFillIndex(value) == 1 ? "black" : "auto";
 
         public static readonly string[] FsrVersions = { "auto", "4", "3", "2" };
-        public static readonly string[] FsrVersionLabels = {
-            "Auto (newest supported)", "FSR 4 (ML / INT8)", "FSR 3.1 (analytical)", "FSR 2.3"
-        };
         public static int FilterIndex(int value) => value >= 0 && value < FilterValues.Length ? value : 0;
         public static int PresetIndex(int value) => value >= 0 && value < DlssPresets.Length ? value : 0;
         public static int FsrVersionIndex(int value) => value >= 0 && value < FsrVersions.Length ? value : 0;

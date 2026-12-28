@@ -439,17 +439,6 @@ namespace AstroHybrid.App.Models
             TrophyNotificationVolume = TrophyNotificationOptions.NormalizeVolume(TrophyNotificationVolume);
         }
 
-        // Notification settings only: trophy progress is never part of the launcher's settings.
-        public void ResetTrophyNotifications()
-        {
-            TrophyNotifications = TrophyNotificationOptions.DefaultEnabled;
-            TrophyNotificationPosition = TrophyNotificationOptions.DefaultPosition;
-            TrophyNotificationDuration = TrophyNotificationOptions.DefaultDuration;
-            TrophyNotificationSize = TrophyNotificationOptions.DefaultSize;
-            TrophyNotificationSound = TrophyNotificationOptions.DefaultSound;
-            TrophyNotificationVolume = TrophyNotificationOptions.DefaultVolume;
-        }
-
         // Vibration strength the game gets: the stored percent, or the old preset index mapped to percent.
         [JsonIgnore]
         public int EffectiveRumblePercent => RumbleSetting.EffectivePercent(RumblePercent, Rumble);

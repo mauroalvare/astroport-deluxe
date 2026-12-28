@@ -56,38 +56,6 @@ namespace AstroHybrid.App.Services.Trophies
         }
     }
 
-    public sealed class TrophyPreviewCard
-    {
-        public TrophyGrade Grade { get; set; }
-        public string Name { get; set; } = "";
-        public byte[]? Icon { get; set; }
-    }
-
-    public static class TrophyPreview
-    {
-        private static readonly TrophyGrade[] Order = { TrophyGrade.Bronze, TrophyGrade.Silver, TrophyGrade.Gold, TrophyGrade.Platinum };
-
-        public static List<TrophyPreviewCard> Cards(int choice, TrophyPackage? package, Random random)
-        {
-            var grades = choice >= 0 && choice < 4 ? new[] { Order[choice] }
-                : choice == 4 ? new[] { Order[random.Next(Order.Length)] }
-                : Order;
-            return grades.Select(grade => new TrophyPreviewCard
-            {
-                Grade = grade,
-                Name = TrophyCatalog.GradeLabel(grade) + " Trophy (Preview)",
-                Icon = SampleIcon(package, grade, random),
-            }).ToList();
-        }
-
-        private static byte[]? SampleIcon(TrophyPackage? package, TrophyGrade grade, Random random)
-        {
-            if (package == null) return null;
-            var matching = package.Trophies.Where(t => t.Grade == grade).ToList();
-            return matching.Count == 0 ? null : package.IconBytes(matching[random.Next(matching.Count)].Id);
-        }
-    }
-
     // Same chime as the game (astroTrophyNotice.h), adapted from Dragon's Crown Pro PC (GPL-2.0): an original synthesis, no PlayStation sound.
     public static class TrophyChime
     {

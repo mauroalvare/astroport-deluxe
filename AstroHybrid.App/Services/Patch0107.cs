@@ -20,7 +20,6 @@ namespace AstroHybrid.App.Services
     {
         public const string Version = "01.007.000";
         public const long BaseLength = 255934976;
-        public const string PatchedSha256 = "425AF831A01D02941F54829CD66B0593985DBF60DCCC520F6AF5CD45D92F05E0";
 
         private static readonly (int Offset, string Original, string Patched)[] Changes =
         {

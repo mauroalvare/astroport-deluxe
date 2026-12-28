@@ -10,6 +10,15 @@ internal static class HdrTuning
 {
     private static bool _open;
 
+    /// <summary>The game makes its own HDR and Windows would convert it once more.</summary>
+    public static bool Doubled(Session session)
+    {
+        if (!HdrOptions.Requested(session.Settings.HdrMode, session.Hdr)) return false;
+        var folder = Path.Combine(session.Root, "Build", "RunHybrid");
+        try { return HdrDisplay.AutoHdrForGame(Directory.Exists(folder) ? Directory.GetFiles(folder, "AstroBot*.exe") : []); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public static async void Start(Session session)
     {
         if (_open) return;

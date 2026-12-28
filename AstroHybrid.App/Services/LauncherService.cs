@@ -342,16 +342,6 @@ namespace AstroHybrid.App.Services
         public Task<Dictionary<string, string>> PreparationVariablesAsync(AppSettings settings, HardwareInfo? hardware) =>
             Task.Run(() => BuildEnvironmentVariables(settings, hardware?.SelectedGpu?.Name, hardware?.SelectedGpu?.Vendor));
 
-        // The Advanced page's line about the shader preparation in the chosen mode (reads files and the batch file's
-        // environment, about a second).
-        public async Task<string> DescribeShaderPreparationAsync(AppSettings settings, HardwareInfo? hardware)
-        {
-            var runHybridPath = Path.Combine(_rootDirectory, "Build", "RunHybrid");
-            var envVars = await PreparationVariablesAsync(settings, hardware);
-            var mode = ShaderPrep.EffectiveMode(ShaderPrep.ModeFromSetting(settings.ShaderPrepMode), envVars);
-            return await Task.Run(() => ShaderPrep.Describe(runHybridPath, envVars, ReadLaunchEnvironment(envVars), mode));
-        }
-
         public async Task<IReadOnlyList<string>> PendingShaderPassesAsync(Dictionary<string, string> variables, ShaderPrep.Mode mode, bool retryFailed)
         {
             var runHybridPath = Path.Combine(_rootDirectory, "Build", "RunHybrid");
@@ -681,121 +671,6 @@ namespace AstroHybrid.App.Services
             {
                 psi.EnvironmentVariables[kvp.Key] = kvp.Value;
             }
-        }
-
-        public async Task<int> LaunchGameWithDlssAsync(AppSettings settings, HardwareInfo? hardware = null)
-        {
-            var batPath = Path.Combine(_rootDirectory, "Run-AstroHybrid-DLSS.bat");
-            if (!File.Exists(batPath))
-            {
-                throw new FileNotFoundException("Run-AstroHybrid-DLSS.bat not found", batPath);
-            }
-
-            var runHybridPath = Path.Combine(_rootDirectory, "Build", "RunHybrid");
-            if (!File.Exists(Path.Combine(runHybridPath, "AstroBot.exe")))
-            {
-                throw new FileNotFoundException("AstroBot.exe not found in RunHybrid", runHybridPath);
-            }
-
-            // Auto-heal any 01.007.000 AstroBot-NonRT*.exe created by v1.2.15-1.2.22 with the shifted .ahpat header.
-            Patch0107.RepairCorruptedHeaderIfNeeded(runHybridPath);
-            // #526: back up the saves and keep a slot played with -skipIntro from reading as "NEW GAME" on the title.
-            SaveGuard.Protect(runHybridPath, AppendDebugLog);
-
-            settings.LastLaunched = DateTime.Now;
-            _settingsManager.Save(settings);
-
-            var launchSettings = new SettingsManager(_rootDirectory).Load();
-            var selectedGpuName = hardware?.SelectedGpu?.Name;
-            var envVars = await Task.Run(() => BuildEnvironmentVariables(launchSettings, selectedGpuName, hardware?.SelectedGpu?.Vendor));
-            // DLSS-specific overrides
-            envVars["ASTROHYBRID_DLSS"] = "1";
-            envVars["ASTROHYBRID_CUDA_HOLE"] = "1";
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                Arguments = $"/c \"{batPath}\"",
-                WorkingDirectory = _rootDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-
-            foreach (var kvp in envVars)
-            {
-                psi.EnvironmentVariables[kvp.Key] = kvp.Value;
-            }
-
-            using var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-
-            var tcs = new TaskCompletionSource<int>();
-
-            process.Exited += (sender, e) =>
-            {
-                tcs.SetResult(process.ExitCode);
-            };
-
-            process.Start();
-
-            return await tcs.Task;
-        }
-
-        public async Task<int> LaunchGameWithFrameGenAsync(AppSettings settings, HardwareInfo? hardware = null)
-        {
-            var batPath = Path.Combine(_rootDirectory, "Run-AstroHybrid-FG.bat");
-            if (!File.Exists(batPath))
-            {
-                throw new FileNotFoundException("Run-AstroHybrid-FG.bat not found", batPath);
-            }
-
-            var runHybridPath = Path.Combine(_rootDirectory, "Build", "RunHybrid");
-            if (!File.Exists(Path.Combine(runHybridPath, "AstroBot.exe")))
-            {
-                throw new FileNotFoundException("AstroBot.exe not found in RunHybrid", runHybridPath);
-            }
-
-            // Auto-heal any 01.007.000 AstroBot-NonRT*.exe created by v1.2.15-1.2.22 with the shifted .ahpat header.
-            Patch0107.RepairCorruptedHeaderIfNeeded(runHybridPath);
-            // #526: back up the saves and keep a slot played with -skipIntro from reading as "NEW GAME" on the title.
-            SaveGuard.Protect(runHybridPath, AppendDebugLog);
-
-            settings.LastLaunched = DateTime.Now;
-            _settingsManager.Save(settings);
-
-            var launchSettings = new SettingsManager(_rootDirectory).Load();
-            var selectedGpuName = hardware?.SelectedGpu?.Name;
-            var envVars = await Task.Run(() => BuildEnvironmentVariables(launchSettings, selectedGpuName, hardware?.SelectedGpu?.Vendor));
-            // Frame Gen specific overrides
-            envVars["ASTROHYBRID_DLSSG"] = DlssFrameGenRuntimeAvailable(_rootDirectory) ? "1" : "0";
-            envVars["ASTROHYBRID_CUDA_HOLE"] = "1";
-            envVars["ASTROHYBRID_DLSS"] = "1";
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                Arguments = $"/c \"{batPath}\"",
-                WorkingDirectory = _rootDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-
-            foreach (var kvp in envVars)
-            {
-                psi.EnvironmentVariables[kvp.Key] = kvp.Value;
-            }
-
-            using var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-
-            var tcs = new TaskCompletionSource<int>();
-
-            process.Exited += (sender, e) =>
-            {
-                tcs.SetResult(process.ExitCode);
-            };
-
-            process.Start();
-
-            return await tcs.Task;
         }
 
         // Output resolution, Window size and Fullscreen. The window variables are always written, so a value

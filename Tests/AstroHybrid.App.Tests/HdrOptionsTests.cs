@@ -107,20 +107,6 @@ namespace AstroHybrid.App.Tests
             Assert.Equal(80, HdrOptions.EffectivePaperWhite(10));
         }
 
-        [Fact]
-        public void WarningsCoverWindowsHdrAndDoubleHdr()
-        {
-            Assert.Empty(HdrOptions.Warnings(HdrOptions.Off, Oled(false), true, true));
-            var off = HdrOptions.Warnings(HdrOptions.Automatic, Oled(false), true, true);
-            Assert.Single(off);
-            Assert.Contains("Windows HDR is off", off[0]);
-            var on = HdrOptions.Warnings(HdrOptions.Automatic, Oled(true), true, true);
-            Assert.Equal(2, on.Count);
-            Assert.Contains(on, w => w.Contains("Auto HDR"));
-            Assert.Contains(on, w => w.Contains("RTX HDR"));
-            Assert.Empty(HdrOptions.Warnings(HdrOptions.Automatic, Oled(true), false, false));
-        }
-
         [Theory]
         [InlineData(0.0, 0.0)]
         [InlineData(100.0, 0.508078)]

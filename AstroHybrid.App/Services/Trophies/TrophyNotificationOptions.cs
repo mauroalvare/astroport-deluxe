@@ -19,12 +19,8 @@ namespace AstroHybrid.App.Services.Trophies
         public const int VolumeStep = 5;
 
         public static readonly string[] PositionKeys = { "top_right", "top_left", "top_center", "bottom_right", "bottom_left", "bottom_center" };
-        public static readonly string[] PositionLabels = { "Top Right", "Top Left", "Top Center", "Bottom Right", "Bottom Left", "Bottom Center" };
         public static readonly int[] Sizes = { 75, 100, 125, 150 };
-        public static readonly string[] SizeLabels = { "75%", "100%", "125%", "150%" };
         public static readonly int[] Durations = Enumerable.Range(MinDuration, MaxDuration - MinDuration + 1).ToArray();
-        public static readonly string[] DurationLabels = Durations.Select(d => d.ToString(CultureInfo.InvariantCulture) + " seconds").ToArray();
-        public static readonly string[] PreviewLabels = { "Bronze", "Silver", "Gold", "Platinum", "Random", "All Four" };
 
         public static string NormalizePosition(string? value) =>
             value != null && Array.IndexOf(PositionKeys, value) >= 0 ? value : DefaultPosition;

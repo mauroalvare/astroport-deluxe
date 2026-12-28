@@ -15,7 +15,6 @@ namespace AstroHybrid.App.Tests
                 activePowerSchemeGuid: new Guid("381b4222-f694-41f0-9685-ff5bb260df2e")); // Balanced
 
             Assert.Empty(result);
-            Assert.Equal(string.Empty, ExternalStutterAdvisor.FormatSummary(result));
         }
 
         [Fact]
@@ -44,10 +43,6 @@ namespace AstroHybrid.App.Tests
             Assert.Equal(2, result.Count);
             Assert.Contains(result, a => a.Category == ExternalStutterCategory.OverlayOrCapture && a.DetectedSources.Count == 3);
             Assert.Contains(result, a => a.Category == ExternalStutterCategory.PowerPlan);
-
-            var summary = ExternalStutterAdvisor.FormatSummary(result);
-            Assert.Contains("Power Saver", summary);
-            Assert.Contains("overlay", summary, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]

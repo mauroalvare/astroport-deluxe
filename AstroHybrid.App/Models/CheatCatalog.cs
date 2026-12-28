@@ -71,7 +71,6 @@ namespace AstroHybrid.App.Models
     // Tests/cheats compare the labels, values and keys in both files.
     public static class CheatCatalog
     {
-        public const int MaxCoins = 99999;
         public const string MenuKey = "F10";
 
         public static readonly CheatDefinition[] All =
@@ -223,7 +222,6 @@ namespace AstroHybrid.App.Models
         };
 
         public static IEnumerable<CheatDefinition> Ordered => DisplayOrder.Select(Get);
-        public static IEnumerable<CheatDefinition> StartupOrdered => StartupOrder.Select(Get);
 
         public static CheatDefinition Get(CheatId id) => All[(int)id];
 

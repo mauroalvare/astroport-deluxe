@@ -68,8 +68,6 @@ namespace AstroHybrid.App.Services
             return weights;
         }
 
-        public int Passes => _passes;
-
         // Zero-based pass now running.
         public int Pass => _pass;
 

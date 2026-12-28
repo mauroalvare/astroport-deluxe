@@ -105,11 +105,11 @@ public sealed class HomePage : Panel, IPage
         return stack;
     }
 
-    private static TextBlock Paragraph(string text, double top = 20, double width = 430)
+    private static TextBlock Paragraph(string text, double top = 20)
     {
         var words = Look.Words(text, 16.5, FontWeight.Medium, Look.Fill(Look.Cream, 0.86), true);
         words.LineHeight = 25;
-        words.MaxWidth = width;
+        words.MaxWidth = 430;
         words.HorizontalAlignment = HorizontalAlignment.Left;
         words.Margin = new Thickness(2, top, 0, 0);
         return words;
@@ -213,7 +213,7 @@ public sealed class HomePage : Panel, IPage
         _tick = null;
         var text = Paragraph(Here.Linux
             ? new Say("You need your own copy of Astro Bot for PlayStation 5, version 01.019 if possible: the folder of the extracted game, the one that has eboot.bin. You can also drag it here.")
-            : new Say("You need your own copy of Astro Bot for PlayStation 5, version 01.019 if possible: the folder of the extracted game, the one that has eboot.bin, or a .zar file. You can also drag it here."), 18, 470);
+            : new Say("You need your own copy of Astro Bot for PlayStation 5, version 01.019 if possible: the folder of the extracted game, the one that has eboot.bin, or a .zar file. You can also drag it here."), 18);
         var here = new StackPanel { Margin = new Thickness(0, 20, 0, 0), Spacing = 2, IsVisible = false };
         _ = Offer(here);
         return Stack(Heading(new Say("Where is the game?")), text, here, Here.Linux ? Buttons(26, folder) : Buttons(26, folder, file),
@@ -267,7 +267,7 @@ public sealed class HomePage : Panel, IPage
             : version.Length > 0 && version != GameFeatures.TestedVersion
                 ? new("Everything here was tested with 01.019. With this one, what does not fit is turned off by itself.") : default;
         var disk = Path.GetPathRoot(Path.GetFullPath(S.Root)) ?? "";
-        var text = Paragraph(new Say($"The copy is complete. It is only read, never changed. The game takes 4 GB in {disk}, where {Say.Size(Troubles.FreeSpace(S))} are free."), 16, 470);
+        var text = Paragraph(new Say($"The copy is complete. It is only read, never changed. The game takes 4 GB in {disk}, where {Say.Size(Troubles.FreeSpace(S))} are free."), 16);
         var shaders = new Segments([new Say("Normal|shaders"), new Say("Advanced|shaders")], () => S.Settings.ShaderPrepMode, i => S.Change(s => s.ShaderPrepMode = i), 38, 14.5, 18) { Margin = new Thickness(0, 24, 0, 0) };
         var line = Small("", 10);
         var go = Major(new Say("Prepare"), () => _ = J.PrepareAsync());
@@ -361,7 +361,7 @@ public sealed class HomePage : Panel, IPage
         _first = main ?? back;
         _refresh = () => { };
         _tick = null;
-        var parts = new List<Control> { Heading(trouble.What), Paragraph(trouble.Then, 16, 480), Buttons(28, main, back) };
+        var parts = new List<Control> { Heading(trouble.What), Paragraph(trouble.Then, 16), Buttons(28, main, back) };
         if (trouble.Technical.Length > 0)
         {
             var report = Link(new Say("Save a report"), () => Records.Save(S));

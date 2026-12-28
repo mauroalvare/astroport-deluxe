@@ -35,7 +35,6 @@ namespace AstroHybrid.App.Services
     // Their anchors are optional: a game version without one only loses the options that need it.
     internal static class ForkPatches
     {
-        public const string StateFileName = "astrohybrid-fork-state.json";
         private const string ResourceName = "AstroHybrid.App.Resources.astrohybrid-fork-patches.json";
         private const ulong ImageBase = 0x3f0000;
         private const uint GuestToRva = 0x10000;

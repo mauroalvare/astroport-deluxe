@@ -243,8 +243,6 @@ public sealed class TrophyTests : IDisposable
               invalid.TrophyNotificationVolume == 70 && invalid.Rumble == 2, "invalid values fall back, other settings kept");
         var saved = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(new AppSettings { TrophyNotifications = false, TrophyNotificationPosition = "bottom_left", TrophyNotificationVolume = 35 }), options)!;
         Check(!saved.TrophyNotifications && saved.TrophyNotificationPosition == "bottom_left" && saved.TrophyNotificationVolume == 35, "settings persist");
-        saved.ResetTrophyNotifications();
-        Check(saved.TrophyNotifications && saved.TrophyNotificationPosition == "top_right" && saved.TrophyNotificationVolume == 70, "restore defaults");
         var env = TrophyNotificationOptions.Environment(false, "bottom_center", 10, 150, false, 35);
         Check(env["ASTROHYBRID_TROPHY_NOTIFICATIONS"] == "0" && env["ASTROHYBRID_TROPHY_POSITION"] == "bottom_center" && env["ASTROHYBRID_TROPHY_DURATION"] == "10" &&
               env["ASTROHYBRID_TROPHY_SIZE"] == "150" && env["ASTROHYBRID_TROPHY_SOUND"] == "0" && env["ASTROHYBRID_TROPHY_VOLUME"] == "35", "environment for the game");
@@ -263,19 +261,5 @@ public sealed class TrophyTests : IDisposable
         Check(wav.Length == 44 + TrophyChime.Synthesize().Length * 2 && Encoding.ASCII.GetString(wav, 0, 4) == "RIFF", "chime WAV");
         Check(TrophyChime.Wav(0).Skip(44).All(b => b == 0), "volume 0 is silent");
         Check(TrophyChime.Wav(100).Skip(44).Any(b => b != 0), "volume 100 is audible");
-
-        var root = Root("preview", ValidPackage(), "1 5\n");
-        var trophyDir = Path.Combine(root, "Build", "RunHybrid", "_trophy");
-        var before = string.Join("|", Directory.GetFiles(trophyDir).Select(f => f + File.ReadAllText(f)));
-        var package = TrophyLoader.Load(root, null, 1).Package;
-        var random = new Random(3);
-        var four = TrophyPreview.Cards(5, package, random);
-        Check(four.Select(c => c.Grade).SequenceEqual(new[] { TrophyGrade.Bronze, TrophyGrade.Silver, TrophyGrade.Gold, TrophyGrade.Platinum }), "All Four shows each grade in order");
-        Check(four.All(c => c.Name.EndsWith("(Preview)")), "previews are labelled");
-        Check(TrophyPreview.Cards(1, package, random).Single().Name == "Silver Trophy (Preview)", "single grade preview");
-        Check(TrophyPreview.Cards(0, null, random).Single().Icon == null, "preview without a package uses the generic icon");
-        Check(TrophyPreview.Cards(4, package, random).Count == 1, "random preview");
-        var after = string.Join("|", Directory.GetFiles(trophyDir).Select(f => f + File.ReadAllText(f)));
-        Check(before == after, "previews never write trophy progress");
     }
 }

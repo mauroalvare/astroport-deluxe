@@ -30,6 +30,8 @@ public sealed class Shell : Window
     private readonly Panel _pages = new();
     private readonly MoonText _moon = new();
     private readonly Glass _glass;
+    /// <summary>What is drawn over everything and cannot be touched.</summary>
+    internal Panel Over { get; } = new() { IsHitTestVisible = false };
     private readonly Dictionary<Room, IPage> _built = [];
     private Room _room = Room.Home;
     private IPage? _page, _under;
@@ -80,7 +82,7 @@ public sealed class Shell : Window
         _glass = new Glass();
         _deck = new Deck(_header, _pages, _moon, _hints, _glass);
         _zoom = new LayoutTransformControl { LayoutTransform = _scale, Child = _deck };
-        Content = new Panel { Children = { _sky, _zoom } };
+        Content = new Panel { Children = { _sky, _zoom, Over } };
 
         Mover.Attach(this);
         AddHandler(KeyDownEvent, Keys, RoutingStrategies.Tunnel);

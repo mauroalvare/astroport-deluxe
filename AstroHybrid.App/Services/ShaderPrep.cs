@@ -81,9 +81,6 @@ namespace AstroHybrid.App.Services
 
         public const string AdvancedListFile = "PPSA21567.advanced.kyplst";
 
-        // What the advanced list holds, one line per recorded stretch (level, what was played, entries), shipped next to it.
-        public const string AdvancedDescriptionFile = "PPSA21567.advanced.txt";
-
         public static string AdvancedListPath(string runHybrid) => Path.Combine(runHybrid, "PipelineLists", AdvancedListFile);
 
         public static string AdvancedListSetting => Path.Combine("PipelineLists", AdvancedListFile);

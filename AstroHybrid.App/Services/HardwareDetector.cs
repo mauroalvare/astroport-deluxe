@@ -361,24 +361,6 @@ namespace AstroHybrid.App.Services
             }
         }
 
-        internal static string? DescribeGpuRequirementWarning(HardwareInfo? pc)
-        {
-            var selected = pc?.SelectedGpu;
-            if (selected == null || selected.SupportsMeshShaders != false)
-                return null;
-
-            var alternate = pc?.FirstMeshShaderCapableGpu;
-            if (alternate != null && !ReferenceEquals(alternate, selected))
-            {
-                return $"Selected GPU ({selected.Name}) does not support hardware mesh shaders (VK_EXT_mesh_shader). " +
-                       $"Switch to {alternate.Name} (or Automatic) in Graphics Settings to run Astro Bot.";
-            }
-
-            return $"Unsupported GPU: {selected.Name} does not support hardware mesh shaders (VK_EXT_mesh_shader), " +
-                   "which Astro Bot strictly requires. There is no setting or configuration option to enable it on this GPU. " +
-                   "An NVIDIA GTX 16 / RTX 20+, AMD RX 6000+, or Intel Arc GPU is required.";
-        }
-
         // PCI device IDs of Intel's discrete GPUs: DG1 (Iris Xe MAX, 0x4905-0x4909), Alchemist
         // (0x56xx) and Battlemage (0xE2xx). Everything else from Intel is the processor's graphics.
         internal static bool IsDiscreteIntel(string name, string pnp)
@@ -526,29 +508,6 @@ namespace AstroHybrid.App.Services
 
             // Intel Arc and Iris Xe use XeSS, with XMX acceleration where the GPU has it.
             return xessInstalled && pc.GpuVendor == "Intel" && pc.SupportsXess ? 3 : 0;
-        }
-
-        public string GetBestSettingsSummary(HardwareInfo info)
-        {
-            var parts = new System.Collections.Generic.List<string>();
-
-            parts.Add($"{info.GpuName}");
-            parts.Add($"{info.CpuName} ({info.CpuThreads} threads)");
-            parts.Add($"{info.RamGb} GB RAM");
-            parts.Add($"{info.ScreenWidth}x{info.ScreenHeight} @ {info.RefreshRate} Hz");
-
-            if (info.RtxSeries >= 50)
-                parts.Add("DLSS + Multi Frame Gen (up to 4x) + Reflex");
-            else if (info.RtxSeries >= 40)
-                parts.Add("DLSS + Frame Gen (2x) + Reflex");
-            else if (info.RtxSeries >= 20)
-                parts.Add("DLSS + Reflex (no Frame Gen)");
-            else if (info.GpuVendor == "Intel" && info.SupportsXess)
-                parts.Add(info.XessXmx ? "Intel XeSS (XMX)" : "Intel XeSS");
-            else
-                parts.Add("Game's own upscaling (no NVIDIA features)");
-
-            return string.Join(", ", parts);
         }
     }
 }

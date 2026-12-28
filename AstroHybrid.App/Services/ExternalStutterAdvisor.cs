@@ -147,16 +147,6 @@ namespace AstroHybrid.App.Services
             return advisories;
         }
 
-        public static string FormatSummary(IReadOnlyList<ExternalStutterAdvisory> advisories)
-        {
-            if (advisories == null || advisories.Count == 0)
-                return string.Empty;
-
-            return string.Join(
-                Environment.NewLine + Environment.NewLine,
-                advisories.Select(a => $"{a.Title}\n{a.Recommendation}"));
-        }
-
         private static string NormalizeProcessName(string raw)
         {
             var trimmed = raw.Trim();

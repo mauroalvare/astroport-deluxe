@@ -35,7 +35,7 @@ foreach ($file in 'AstroHybrid.exe', 'av_libglesv2.dll', 'libHarfBuzzSharp.dll',
 $inside = (Get-Item -LiteralPath (Join-Path $stage 'AstroHybrid.exe')).VersionInfo.FileVersion
 if ($inside -ne "$Version.0") { throw "AstroHybrid.exe is version $inside, not $Version`: publish the launcher again" }
 
-foreach ($file in 'Run-AstroHybrid.bat', 'Play-AstroBot.bat', 'Run-AstroHybrid-DLSS.bat', 'Run-AstroHybrid-FG.bat', 'recomplauncher.json', 'NOTICE') { Copy-Item -LiteralPath (Join-Path $root $file) $stage }
+foreach ($file in 'Run-AstroHybrid.bat', 'recomplauncher.json', 'NOTICE') { Copy-Item -LiteralPath (Join-Path $root $file) $stage }
 # The start script for Linux with Wine, with LF line endings: bash fails on CRLF, which a Windows checkout may have.
 $text = [IO.File]::ReadAllText((Join-Path $root 'Run-AstroHybrid-Linux.sh')) -replace "`r`n", "`n"
 [IO.File]::WriteAllText((Join-Path $stage 'Run-AstroHybrid-Linux.sh'), $text, (New-Object Text.UTF8Encoding $false))

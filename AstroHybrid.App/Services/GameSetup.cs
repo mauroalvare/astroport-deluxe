@@ -122,19 +122,6 @@ namespace AstroHybrid.App.Services
              "554889e5eb2a3d????????488d0d????????4c8d05????????be1f000000ba0100000031c0e8660eb6ff85c07402cd42488d3d????????31c0e88235fbff909031c05dc3"),
         };
 
-        // Astro Bot's internal render aspect constant: 16:9 -> 2.3888889 (21:9).
-        // Separate executable variants keep 16:9 and 32:9 users on their correct aspect ratio.
-        private static readonly (string Name, string Original, string Patched)[] UltrawidePatches =
-        {
-            ("ultrawide render aspect", "398EE33F", "8EE31840"),
-        };
-
-        // 16:9 (1.7777778) -> 32:9 (3.5555556), IEEE-754 little-endian bytes.
-        private static readonly (string Name, string Original, string Patched)[] SuperUltrawidePatches =
-        {
-            ("super-ultrawide render aspect", "398EE33F", "398E6340"),
-        };
-
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
 
@@ -1656,39 +1643,6 @@ namespace AstroHybrid.App.Services
                 for (int j = 0; j < bytes.Length; j++)
                     if (!keep[j]) data[offsets[i] + j] = bytes[j];
                 log($"patch '{patches[i].Name}' at 0x{offsets[i]:x}");
-            }
-            return true;
-        }
-
-        // Some game constants are intentionally duplicated in the executable. The ultrawide aspect
-        // constant is one of those: every copy must change or the game can still use 16:9 in one path.
-        private static bool ApplyAllOccurrences(byte[] data, (string Name, string Original, string Patched)[] patches, Action<string> log)
-        {
-            foreach (var (name, original, patched) in patches)
-            {
-                // "??" works as in ApplyAll: matches any byte and keeps the game's byte when writing.
-                var (source, anyByte) = HexPattern(original);
-                var (replacement, keep) = HexPattern(patched);
-                int count = 0;
-                for (int i = 0; i <= data.Length - source.Length; i++)
-                {
-                    bool match = true;
-                    for (int j = 0; j < source.Length; j++)
-                    {
-                        if (!anyByte[j] && data[i + j] != source[j]) { match = false; break; }
-                    }
-                    if (!match) continue;
-                    for (int j = 0; j < replacement.Length; j++)
-                        if (!keep[j]) data[i + j] = replacement[j];
-                    count++;
-                    log($"patch '{name}' at 0x{i:x}");
-                    i += source.Length - 1;
-                }
-                if (count == 0)
-                {
-                    log($"patch '{name}': found 0 times, skipped (this game version differs)");
-                    return false;
-                }
             }
             return true;
         }

@@ -16,6 +16,5 @@ namespace AstroHybrid.App.Services
     internal sealed partial class CoreJson : JsonSerializerContext
     {
         public static readonly CoreJson Indented = new CoreJson(new JsonSerializerOptions { WriteIndented = true, PropertyNameCaseInsensitive = true });
-        public static readonly CoreJson AnyCase = new CoreJson(new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
     }
 }

@@ -39,13 +39,9 @@ namespace AstroHybrid.App.Services.Trophies
         public string DisplayDetail => Masked ? HiddenDetail : Definition.Detail;
         public string GradeLabel => TrophyCatalog.GradeLabel(Grade);
         public bool HasProgress => !Masked && ProgressTarget.HasValue && ProgressTarget.Value > 0;
-        public double ProgressFraction => HasProgress ? Math.Min(1.0, (double)(ProgressValue ?? 0) / ProgressTarget!.Value) : 0.0;
         public string ProgressText => HasProgress
             ? (ProgressValue ?? 0).ToString(CultureInfo.CurrentCulture) + " / " + ProgressTarget!.Value.ToString(CultureInfo.CurrentCulture)
             : "";
-        public string StatusText => Unlocked
-            ? (UnlockedAt.HasValue ? "Unlocked " + UnlockedAt.Value.ToString("g", CultureInfo.CurrentCulture) : "Unlocked")
-            : "Locked";
     }
 
     public sealed class TrophySummary

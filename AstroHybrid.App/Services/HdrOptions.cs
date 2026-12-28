@@ -29,13 +29,6 @@ namespace AstroHybrid.App.Services
         public const int On = 1;
         public const int Off = 2;
 
-        public static readonly string[] ModeLabels =
-        {
-            "Automatic (when Windows HDR is on)",
-            "On",
-            "Off",
-        };
-
         public const int DefaultPaperWhite = 200;
         // The game's own HDR shows SDR white at 300 nits (Kyty HdrPolicy::GameReferenceWhite): a paper white below
         // it scales the game's shadows and mid-tones down to it, keeping black and the peak.
@@ -111,26 +104,6 @@ namespace AstroHybrid.App.Services
                 "{0} ({1}x{2}): {3}. Reported peak {4:0} nits, full screen {5:0} nits, black {6:0.####} nits.",
                 name, display.Width, display.Height, state, display.MaxLuminance, display.MaxFullFrameLuminance,
                 display.MinLuminance);
-        }
-
-        // Warnings shown under the HDR choice.
-        public static IReadOnlyList<string> Warnings(int mode, HdrDisplayInfo? display, bool autoHdrForGame, bool nvidia)
-        {
-            var warnings = new List<string>();
-            var clamped = ClampMode(mode);
-            if (clamped == Off) return warnings;
-            if (display != null && !display.HdrOn)
-            {
-                warnings.Add(clamped == On
-                    ? "Windows HDR is off on the game's display: turn on Settings > System > Display > Use HDR, or the game stays in SDR."
-                    : "Windows HDR is off on the game's display, so Automatic keeps SDR. Turn on Settings > System > Display > Use HDR for native HDR.");
-            }
-            if (!Requested(mode, display)) return warnings;
-            if (autoHdrForGame)
-                warnings.Add("Windows Auto HDR is on for this game. The game now outputs HDR itself: turn Auto HDR off for AstroBot to avoid double HDR.");
-            if (nvidia)
-                warnings.Add("If RTX HDR (NVIDIA App) is on for AstroBot, turn it off: with native HDR the game already outputs HDR10, and RTX HDR on top of it gives double HDR.");
-            return warnings;
         }
 
         // SMPTE ST 2084 (PQ), normalized to 10,000 nits.

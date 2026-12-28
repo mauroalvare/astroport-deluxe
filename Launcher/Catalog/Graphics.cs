@@ -252,13 +252,14 @@ public static partial class Options
             Id = "hdr", Linux = false, Room = Room.Graphics, Group = Image, Kind = Kind.Segments,
             Name = "HDR",
             Line = new("Brighter lights and deeper darks on HDR screens."),
-            Detail = () => new("Automatic turns it on when Windows is showing HDR on the game's screen. Calibrate it once so the game knows how bright your screen gets."),
+            Detail = () => new("Automatic turns it on when Windows is showing HDR on the game's screen. Calibrate it once so the game knows how bright your screen gets. RTX HDR of the NVIDIA App has to stay off for this game: it would convert the picture twice."),
             Picture = new("More contrast and range"), Also = "nits brightness oled",
             Values = _ => [HdrOptions.Off, HdrOptions.Automatic, HdrOptions.On],
             Choices = _ => [new(new Say("Off")), new(new Say("Automatic")), new(new Say("On"))],
             Read = s => HdrOptions.ClampMode(s.HdrMode), Write = (s, v) => s.HdrMode = (int)v,
             Clash = s => HdrOptions.ClampMode(s.Settings.HdrMode) == HdrOptions.On && s.Hdr?.HdrOn != true
-                ? new Say("HDR is off in Windows for this screen: turn it on in Settings > System > Display.") : default,
+                ? new Say("HDR is off in Windows for this screen: turn it on in Settings > System > Display.")
+                : HdrTuning.Doubled(s) ? new Say("Windows Auto HDR is on for the game too, and the picture would be converted twice: turn it off in Settings > System > Display > Graphics.") : default,
         },
         new()
         {

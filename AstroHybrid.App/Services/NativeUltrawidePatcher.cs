@@ -168,8 +168,6 @@ namespace AstroHybrid.App.Services
         private static readonly byte[] JmpSwitch034Sig = ParseHex("C70780070000C70638040000EB1AC707000D0000C70650070000EB0CC707000F0000C70670080000");
         private static readonly byte[] RetSwitch12Sig = ParseHex("486304814801C8FFE0C70780090000C70658050000C3");
         private static readonly byte[] JmpSwitch12Sig = ParseHex("486304814801C8FFE0C70780090000C70658050000EB5D");
-        private static readonly byte[] TierWidthTableSig = ParseHex("800700008009000080090000000D0000000F0000");
-        private static readonly byte[] TierHeightTableSig = ParseHex("3804000058050000580500005007000070080000");
 
         /// <summary>
         /// Applies selective camera Hor+ aspect patching (with legacy fallback) and, when all native

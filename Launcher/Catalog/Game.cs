@@ -169,6 +169,13 @@ public static partial class Options
             Write = (s, v) => { s.TrophyNotificationSound = v > 0; if (v > 0) s.TrophyNotificationVolume = (int)v; },
         },
 
+        new()
+        {
+            Id = "notice-try", Room = Room.Game, Group = Notices, Kind = Kind.Action,
+            Name = new("See one now"), Line = new("With the place, size, time and chime chosen above."), Shown = Notes, Also = "preview test",
+            Button = new("Show"), Do = NoticePreview.Open,
+        },
+
         .. CheatWords.Select(Cheat),
         new()
         {

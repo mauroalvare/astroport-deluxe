@@ -329,32 +329,5 @@ namespace AstroHybrid.App.Services
 
         [DllImport("xinput9_1_0.dll", EntryPoint = "XInputGetState")]
         private static extern uint XInputGetState910(uint dwUserIndex, out XInputState pState);
-
-        public string GetRecommendedControllerType(List<ControllerInfo> controllers)
-        {
-            // Priority: DualSense > Switch Pro > Xbox > Generic
-            var priority = new Dictionary<string, int>
-            {
-                { "DualSense", 4 },
-                { "DualShock 4", 3 },
-                { "Switch Pro", 2 },
-                { "Xbox", 1 },
-                { "Generic", 0 }
-            };
-
-            ControllerInfo? best = null;
-            int bestPriority = -1;
-
-            foreach (var c in controllers)
-            {
-                if (c.IsConnected && priority.TryGetValue(c.Type, out int p) && p > bestPriority)
-                {
-                    best = c;
-                    bestPriority = p;
-                }
-            }
-
-            return best?.Type ?? "Auto";
-        }
     }
 }

@@ -15,9 +15,6 @@ namespace AstroHybrid.App.Services
         internal const int PlayStation = 0;
         internal const int Xbox = 1;
 
-        internal const string PlayStationLabel = "PlayStation (Default)";
-        internal const string XboxLabel = "Xbox";
-
         private const string ResourceName = "AstroHybrid.App.Resources.controller-prompts.bin";
         private const string ManifestName = ".astrohybrid-controller-prompts.json";
         private const int HeaderLength = 0x10000;

@@ -115,22 +115,23 @@ namespace AstroHybrid.App.Tests
             var gtx1080 = new GpuAdapter { Name = "NVIDIA GeForce GTX 1080", Vendor = "NVIDIA", IsDiscrete = true };
             HardwareDetector.ApplyMeshShaderSupport(gtx1080);
             var singlePc = new HardwareInfo { Gpus = { gtx1080 } };
-            var warning = HardwareDetector.DescribeGpuRequirementWarning(singlePc);
-            Assert.NotNull(warning);
-            Assert.Contains("NVIDIA GeForce GTX 1080", warning);
-            Assert.Contains("no setting or configuration option", warning);
+            var alone = Astroport.Troubles.Card(singlePc);
+            Assert.NotNull(alone);
+            Assert.Contains("NVIDIA GeForce GTX 1080", (string)alone.Then);
+            Assert.NotEqual(Astroport.Remedy.Graphics, alone.Remedy); // no setting can help
 
             var intelUhd = new GpuAdapter { Name = "Intel(R) UHD Graphics", Vendor = "Intel", IsIntegrated = true, IsPrimaryDisplay = true };
             HardwareDetector.ApplyMeshShaderSupport(intelUhd);
             var rtx3060 = new GpuAdapter { Name = "NVIDIA GeForce RTX 3060 Laptop GPU", Vendor = "NVIDIA", IsDiscrete = true, RtxSeries = 30 };
             HardwareDetector.ApplyMeshShaderSupport(rtx3060);
             var laptop = new HardwareInfo { Gpus = { intelUhd, rtx3060 } };
-            Assert.Null(HardwareDetector.DescribeGpuRequirementWarning(laptop)); // Auto selects RTX 3060
+            Assert.Null(Astroport.Troubles.Card(laptop)); // Auto selects RTX 3060
 
             laptop.SelectGpu(0); // User manually picked Intel UHD
-            var switchWarn = HardwareDetector.DescribeGpuRequirementWarning(laptop);
-            Assert.NotNull(switchWarn);
-            Assert.Contains("Switch to NVIDIA GeForce RTX 3060 Laptop GPU", switchWarn);
+            var other = Astroport.Troubles.Card(laptop);
+            Assert.NotNull(other);
+            Assert.Contains("NVIDIA GeForce RTX 3060 Laptop GPU", (string)other.Then);
+            Assert.Equal(Astroport.Remedy.Graphics, other.Remedy);
         }
     }
 }

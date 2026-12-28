@@ -8,7 +8,6 @@ namespace AstroHybrid.App.Services
     public static class RumbleSetting
     {
         public const int MaxPercent = 200;
-        public const int Unset = -1;
 
         // The presets older builds wrote as an index, and that "rumble" still carries.
         public static readonly int[] LegacyPercents = { 0, 40, 70, 100, 150 };

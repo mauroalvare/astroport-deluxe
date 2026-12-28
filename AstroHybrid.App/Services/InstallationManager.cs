@@ -375,13 +375,6 @@ namespace AstroHybrid.App.Services
             GameSetup.DeleteFileSafe(Path.Combine(installPath, GameFeatures.FileName));
         }
 
-        // The game always runs from Build\\RunHybrid next to the app (Run-AstroHybrid.bat); move the whole
-        // AstroHybrid folder instead, then run Repair once so app0 is linked again.
-        public Task ChangeInstallLocationAsync(string newPath, IProgress<SetupStep>? progress = null)
-        {
-            throw new InvalidOperationException("To move the game, close the app, move the whole AstroHybrid folder, then use Repair once.");
-        }
-
         // Removes what the setup built from the dump (the game programs, app0, its sibling archive and the
         // feature file); the runtime stays so setup can run again. Links are removed, never followed into the dump.
         public async Task UninstallAsync(bool keepGameDump = true)
@@ -449,25 +442,6 @@ namespace AstroHybrid.App.Services
             }
         }
 
-        public void OpenInstallFolder()
-        {
-            var settings = _settingsManager.Load();
-            var path = settings.InstallPath ?? Path.Combine(_rootDirectory, "Build", "RunHybrid");
-            if (Directory.Exists(path))
-            {
-                Process.Start("explorer.exe", path);
-            }
-        }
-
-        public void OpenLogFolder()
-        {
-            var logPath = Path.Combine(_rootDirectory, "Logs");
-            if (Directory.Exists(logPath))
-            {
-                Process.Start("explorer.exe", logPath);
-            }
-        }
-
         // Size of the files the install itself holds; links (app0's folders point into the dump) are not followed.
         private long GetDirectorySize(string path)
         {
@@ -504,31 +478,6 @@ namespace AstroHybrid.App.Services
             catch
             {
                 return (null!, null!);
-            }
-        }
-
-        private void CopyDirectory(string source, string target, IProgress<SetupStep>? progress)
-        {
-            var files = Directory.GetFiles(source, "*.*", SearchOption.AllDirectories);
-            int total = files.Length;
-            int current = 0;
-
-            foreach (var file in files)
-            {
-                var relative = file.Substring(source.Length + 1);
-                var destFile = Path.Combine(target, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(destFile)!);
-                File.Copy(file, destFile, true);
-
-                current++;
-                if (progress != null && total > 0)
-                {
-                    progress.Report(new SetupStep
-                    {
-                        Name = "Copying files",
-                        ProgressPercent = (current * 100) / total
-                    });
-                }
             }
         }
     }
