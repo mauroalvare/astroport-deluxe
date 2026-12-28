@@ -12,8 +12,26 @@ namespace AstroHybrid.App.Services
 
         public SettingsManager(string rootDirectory)
         {
+#if WINDOWS
             _settingsPath = Path.Combine(rootDirectory, "Build", "astrohybrid-settings.json");
+#else
+            // Of the player and not of one folder, where the original keeps them on Linux.
+            _settingsPath = Astroport.Linux.LinuxSettings.NewFile;
+#endif
         }
+
+        // The settings of someone who never opened the launcher.
+        public static AppSettings New()
+        {
+#if WINDOWS
+            return new AppSettings();
+#else
+            return new Astroport.Linux.LinuxSettings().ToApp();
+#endif
+        }
+
+        // Nothing was saved before, here or by the original.
+        public bool IsNew { get; private set; }
 
         public AppSettings Load()
         {
@@ -21,6 +39,9 @@ namespace AstroHybrid.App.Services
                 return _cachedSettings;
 
             var parsed = TryLoadFile(_settingsPath) ?? TryLoadFile(_settingsPath + ".bak");
+#if !WINDOWS
+            parsed ??= Astroport.Linux.LinuxSettings.Import();
+#endif
             if (parsed != null)
             {
                 parsed.NormalizeRumble();
@@ -29,7 +50,8 @@ namespace AstroHybrid.App.Services
                 return _cachedSettings;
             }
 
-            _cachedSettings = new AppSettings();
+            IsNew = true;
+            _cachedSettings = New();
             return _cachedSettings;
         }
 

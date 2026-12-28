@@ -101,6 +101,7 @@ public sealed partial class Journey
             var info = await Task.Run(() => new GameValidator().ValidateGameDumpAsync(path, new InlineProgress<ArchiveProgress>(p => at = (p.Percent, p.ProcessedBytes, p.TotalBytes)), token), token);
             if (token.IsCancellationRequested) { Enter(Stage.Choose); return; }
             if (!info.IsValid) { Fail(Troubles.Copy(info)); return; }
+            if (Here.Linux && !Directory.Exists(path)) { Fail(new(new("On Linux the copy has to be a folder"), new("Extract the game first and choose the folder that has eboot.bin."), Remedy.Choose)); return; }
             Copy = info;
             Progress = 0;
             Enter(Stage.Found);
@@ -115,7 +116,7 @@ public sealed partial class Journey
     // ---------- Preparing the game ----------
 
     public Task PrepareAsync() => Copy is { } copy
-        ? BuildAsync(copy.Path, new("Preparing the game"), progress => new GameSetup(_s.Root).RunAsync(copy.Path, progress), features =>
+        ? BuildAsync(copy.Path, new("Preparing the game"), progress => _s.Installer.SetupAsync(copy.Path, progress), features =>
         {
             _s.Settings.GameDumpPath = copy.Path;
             _s.Settings.GameVersion = features.Version;
@@ -159,7 +160,7 @@ public sealed partial class Journey
                 < 5 => new("Reading your copy"),
                 < 15 => new("Linking its files"),
                 < 35 => new("Opening the game's code"),
-                < 80 => new("Turning it into a Windows program"),
+                < 80 => new("Turning it into a program for this PC"),
                 _ => new("Adding the fixes"),
             });
         });
@@ -336,7 +337,7 @@ public sealed partial class Journey
         {
             case "choose": Rest(); Choose(); break;
             case "found": Copy = new GameInfo { IsValid = true, Path = "x", Version = at > 0 ? "01.007.000 (Known Buggy)" : "01.019.000", TitleId = "PPSA21567" }; Enter(Stage.Found); break;
-            case "setup": Progress = at; Enter(Stage.Working, new("Preparing the game"), new("Turning it into a Windows program")); Left = null; break;
+            case "setup": Progress = at; Enter(Stage.Working, new("Preparing the game"), new("Turning it into a program for this PC")); Left = null; break;
             case "shaders":
                 Skip = (new("Play now"), () => { }); Stop = (new("Not now"), () => { });
                 Progress = at; Enter(Stage.Working, new("Preparing the shaders"), Phase("Building pipelines: 684 of 1242")); Left = TimeSpan.FromSeconds(70 * (1 - at)); break;

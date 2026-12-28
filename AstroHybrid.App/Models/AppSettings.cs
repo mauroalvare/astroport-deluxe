@@ -6,6 +6,21 @@ using AstroHybrid.App.Services.Trophies;
 
 namespace AstroHybrid.App.Models
 {
+    public class LinuxExtras
+    {
+        // The game's sound goes straight to the output, past programs that change it, such as JamesDSP.
+        [JsonPropertyName("directAudio")]
+        public bool DirectAudio { get; set; } = true;
+
+        // Name of the output for the option above; empty is the one the desktop uses.
+        [JsonPropertyName("audioSink")]
+        public string AudioSink { get; set; } = "";
+
+        // The fine vibration of a DualSense over Bluetooth.
+        [JsonPropertyName("wirelessHaptics")]
+        public bool WirelessHaptics { get; set; }
+    }
+
     public class AppSettings
     {
         // Language of the launcher itself: "en", "es", or empty for the one of the desktop.
@@ -378,6 +393,10 @@ namespace AstroHybrid.App.Models
 
         [JsonPropertyName("lastLaunched")]
         public DateTime? LastLaunched { get; set; }
+
+        // What only the Linux version has; null on Windows, so its file does not change.
+        [JsonPropertyName("linux"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public LinuxExtras? Linux { get; set; }
 
         // Update settings
         [JsonPropertyName("lastUpdateCheck")]

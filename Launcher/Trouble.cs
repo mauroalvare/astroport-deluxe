@@ -20,7 +20,7 @@ internal static partial class Troubles
 
     public static Trouble? BeforePlay(Session s)
     {
-        if (GameSetup.DescribeTooLongGameFilePath(s.Root) is { } deep)
+        if (OperatingSystem.IsWindows() && GameSetup.DescribeTooLongGameFilePath(s.Root) is { } deep)
             return new(new("The launcher's folder is too deep"),
                 new("Windows does not let the game open paths this long. Close the launcher and move its whole folder to a shorter place, such as C:\\Games."), Technical: deep);
         string? broken;
@@ -92,7 +92,8 @@ internal static partial class Troubles
         if (Has("dump folder or ZArchive is missing"))
             return new(new("Your copy of the game was not found"), new("If it is on a disk that is not connected, connect it. If it was moved, choose its new place."), Remedy.Choose, said);
         if (error is UnauthorizedAccessException)
-            return new(new("Windows did not let the launcher write"), new("The folder may be protected. Move it to a place of your own, such as C:\\Games, and not inside Program Files."), Technical: said);
+            return new(new("The launcher was not allowed to write"), Here.Linux ? new("Move its folder to a place of your own, such as your home folder.")
+                : new("The folder may be protected. Move it to a place of your own, such as C:\\Games, and not inside Program Files."), Technical: said);
         return new(new("The game could not be prepared"), new($"Try again. {Report}"), Remedy.Repair, said);
     }
 
@@ -169,8 +170,8 @@ internal static partial class Troubles
     {
         bool Has(string s) => text.Contains(s, StringComparison.OrdinalIgnoreCase);
         if (Has("could not reserve") && Has("guest direct memory"))
-            return new(new("Windows ran out of memory to share"),
-                new("The game reserves 13.5 GB when it opens. Close heavy programs and let Windows manage the paging file: search for “View advanced system settings”, Performance, Advanced, Virtual memory. Then restart."), Remedy.Again);
+            return new(new("The PC ran out of memory to share"),
+                Here.Linux ? new("The game reserves 13.5 GB when it opens. Close heavy programs or add swap space.") : new("The game reserves 13.5 GB when it opens. Close heavy programs and let Windows manage the paging file: search for “View advanced system settings”, Performance, Advanced, Virtual memory. Then restart."), Remedy.Again);
         if (Has("VK_ERROR_DEVICE_LOST") || Has("ErrorDeviceLost"))
         {
             var set = FixedResolution().IsMatch(text);
@@ -190,7 +191,7 @@ internal static partial class Troubles
         if (NoFunction().Match(text) is { Success: true } function)
             return new(Stopped, new($"The game asked the console for something this version does not have yet. {Report}"), Remedy.None, function.Groups[1].Value);
         if (Audio().Match(text) is { Success: true } audio)
-            return new(new("The sound could not start"), new($"Choose another output in the Windows sound settings, or set it to stereo, and open the game again. {Report}"), Remedy.Again, audio.Value.Trim());
+            return new(new("The sound could not start"), new($"Choose another output in the sound settings of the system, or set it to stereo, and open the game again. {Report}"), Remedy.Again, audio.Value.Trim());
         if (Has("param.json or param.sfo not found"))
             return new(new("Your copy of the game was not found"), new("It was moved, renamed or is on a disk that is not connected. Connect it, or choose its new place."), Remedy.Choose);
         if (Has("ObjectDefinitionContext") || Has("Duplicated definition name") || Has("Xml.cpp:") && Has("is broken and failed to load"))

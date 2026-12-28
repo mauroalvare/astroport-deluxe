@@ -45,7 +45,7 @@ public static partial class Options
         var toggle = w.Choices.Length == 2 && w.Choices[1].Name.English.StartsWith("Off");
         return new Option
         {
-            Id = "world-" + w.Key.ToLowerInvariant(), Room = Room.Graphics, Group = Scenery, Name = w.Name, Line = w.Line, Fps = w.Fps, Picture = w.Picture,
+            Id = "world-" + w.Key.ToLowerInvariant(), Linux = false, Room = Room.Graphics, Group = Scenery, Name = w.Name, Line = w.Line, Fps = w.Fps, Picture = w.Picture,
             Kind = toggle ? Kind.Switch : w.Choices.Length == 2 ? Kind.Segments : Kind.Picker, Also = setting.Label + " " + setting.Tooltip,
             Choices = toggle ? null : _ => w.Choices.Select(c => new Choice(c.Name, c.Line.Empty ? "" : c.Line.ToString())).ToArray(),
             Read = s => { var v = ModdedGraphics.Choice(s.ModdedGraphics, setting); return toggle ? 1 - v : v; },

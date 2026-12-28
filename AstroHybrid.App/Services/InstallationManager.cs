@@ -319,6 +319,9 @@ namespace AstroHybrid.App.Services
             }
         }
 
+        public Task<GameFeatures> SetupAsync(string copy, IProgress<(int Percent, string Message)>? progress = null) =>
+            new GameSetup(_rootDirectory).RunAsync(copy, progress);
+
         // Release installs rerun the setup on the saved dump (it rebuilds the game files and app0 only and
         // never touches the runtime that came with the download). A development install (no tools\relinker.exe)
         // is rebuilt with Tools\hybrid\make_run_hybrid.py by hand: the generic build would replace its files.

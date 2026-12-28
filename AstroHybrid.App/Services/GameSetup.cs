@@ -253,8 +253,10 @@ namespace AstroHybrid.App.Services
 
             File.WriteAllText(Path.Combine(_runHybrid, GameFeatures.FileName),
                 JsonSerializer.Serialize(features, CoreJson.Indented.GameFeatures));
+#if WINDOWS
             InstallationManager.SaveManifest(_root,
                 InstallationManager.CreateManifest(_root, selectedSource, version, titleId, features.SetupAt));
+#endif
             Report(100, "Done.");
             return features;
         }

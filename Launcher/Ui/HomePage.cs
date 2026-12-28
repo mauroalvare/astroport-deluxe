@@ -211,10 +211,12 @@ public sealed class HomePage : Panel, IPage
         _first = folder;
         _refresh = () => { };
         _tick = null;
-        var text = Paragraph(new Say("You need your own copy of Astro Bot for PlayStation 5, version 01.019 if possible: the folder of the extracted game, the one that has eboot.bin, or a .zar file. You can also drag it here."), 18, 470);
+        var text = Paragraph(Here.Linux
+            ? new Say("You need your own copy of Astro Bot for PlayStation 5, version 01.019 if possible: the folder of the extracted game, the one that has eboot.bin. You can also drag it here.")
+            : new Say("You need your own copy of Astro Bot for PlayStation 5, version 01.019 if possible: the folder of the extracted game, the one that has eboot.bin, or a .zar file. You can also drag it here."), 18, 470);
         var here = new StackPanel { Margin = new Thickness(0, 20, 0, 0), Spacing = 2, IsVisible = false };
         _ = Offer(here);
-        return Stack(Heading(new Say("Where is the game?")), text, here, Buttons(26, folder, file),
+        return Stack(Heading(new Say("Where is the game?")), text, here, Here.Linux ? Buttons(26, folder) : Buttons(26, folder, file),
             Buttons(10, Link(new Say("Back"), J.Rest)));
     }
 
@@ -280,7 +282,8 @@ public sealed class HomePage : Panel, IPage
         };
         var parts = new List<Control> { Heading(title), text };
         if (!note.Empty) { var warn = Small(note, 14); warn.Foreground = Look.Warm; parts.Add(warn); }
-        parts.AddRange([shaders, line, Buttons(28, go, Link(new Say("Choose another"), J.Choose))]);
+        if (!Here.Linux) parts.AddRange([shaders, line]);
+        parts.AddRange([Buttons(28, go, Link(new Say("Choose another"), J.Choose))]);
         return Stack([.. parts]);
     }
 

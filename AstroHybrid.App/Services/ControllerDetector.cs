@@ -13,6 +13,9 @@ namespace AstroHybrid.App.Services
     {
         public List<ControllerInfo> DetectControllers()
         {
+#if !WINDOWS
+            return Astroport.Linux.LinuxPc.Pads();
+#else
             var controllers = new List<ControllerInfo>();
 
             // Keep the device list, WinMM and XInput isolated so one failing (e.g. under Wine - #59, #61)
@@ -63,6 +66,7 @@ namespace AstroHybrid.App.Services
             }
 
             return controllers;
+#endif
         }
 
         private static ControllerInfo ClassifyController(string name, string instanceId, string pnpId, ushort vid, ushort pid)

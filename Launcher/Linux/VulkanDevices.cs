@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace AstroHybrid.App.Avalonia.Services;
+namespace Astroport.Linux;
 
 /// <summary>
 /// Enumerates the Vulkan physical devices so the adapter picker can offer the
@@ -62,7 +62,27 @@ public static class VulkanDevices
     [DllImport("libvulkan.so.1", CallingConvention = CallingConvention.Cdecl)]
     private static extern int vkEnumerateDeviceExtensionProperties(IntPtr device, IntPtr layerName, ref uint count, IntPtr properties);
 
-    public sealed record Device(int Index, string Name, bool IsDiscrete);
+    public sealed record Device(int Index, string Name, bool IsDiscrete, string Vendor, int VramMb, bool? MeshShaders, bool LowLatency);
+
+    [DllImport("libvulkan.so.1", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void vkGetPhysicalDeviceMemoryProperties(IntPtr device, IntPtr properties);
+
+    /// <summary>The largest heap of the card's own memory. VkPhysicalDeviceMemoryProperties: 32 types of 8 bytes, then 16 heaps of 16.</summary>
+    private static int VideoMemory(IntPtr device)
+    {
+        var buffer = Marshal.AllocHGlobal(1024);
+        try
+        {
+            vkGetPhysicalDeviceMemoryProperties(device, buffer);
+            long most = 0;
+            for (var i = 0; i < Math.Clamp(Marshal.ReadInt32(buffer, 260), 0, 16); i++)
+                if ((Marshal.ReadInt32(buffer, 264 + 16 * i + 8) & 1) != 0) most = Math.Max(most, Marshal.ReadInt64(buffer, 264 + 16 * i));
+            return (int)(most >> 20);
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
+    }
+
+    private static string VendorName(int id) => id switch { 0x10DE => "NVIDIA", 0x1002 => "AMD", 0x8086 => "Intel", _ => "" };
 
     public sealed record DeviceCapabilities(
         bool Available,
@@ -104,7 +124,10 @@ public static class VulkanDevices
                     // VkPhysicalDeviceProperties: deviceType at 16, deviceName at 20 (256 bytes).
                     var type = Marshal.ReadInt32(buffer, 16);
                     var name = Marshal.PtrToStringAnsi(IntPtr.Add(buffer, 20)) ?? $"Device {index}";
-                    result.Add(new Device(index, name.Trim(), type == 2));
+                    var extensions = EnumerateDeviceExtensions(handles[index]);
+                    result.Add(new Device(index, name.Trim(), type == 2, VendorName(Marshal.ReadInt32(buffer, 8)), VideoMemory(handles[index]),
+                        extensions.Count == 0 ? null : extensions.Contains("VK_EXT_mesh_shader"),
+                        extensions.Contains("VK_NV_low_latency2") && extensions.Contains("VK_KHR_present_id")));
                 }
             }
             finally

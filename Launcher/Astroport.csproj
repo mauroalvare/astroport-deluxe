@@ -22,9 +22,16 @@
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <WindowsLauncher Condition="'$(RuntimeIdentifier)'=='' and '$(OS)'=='Windows_NT'">true</WindowsLauncher>
     <WindowsLauncher Condition="$(RuntimeIdentifier.StartsWith('win'))">true</WindowsLauncher>
-    <DefineConstants Condition="'$(WindowsLauncher)'=='true'">$(DefineConstants);WINDOWS;ASTROPORT</DefineConstants>
+    <WindowsLauncher Condition="'$(LinuxOnly)'=='true'">false</WindowsLauncher>
+    <DefineConstants Condition="'$(WindowsLauncher)'=='true'">$(DefineConstants);WINDOWS</DefineConstants>
+    <DefineConstants>$(DefineConstants);ASTROPORT</DefineConstants>
     <DefineConstants Condition="'$(Shots)'=='true'">$(DefineConstants);DEBUGSHOTS</DefineConstants>
     <NoWarn>$(NoWarn);CA1416;SYSLIB1054</NoWarn>
+  </PropertyGroup>
+  <!-- The Linux launcher as its tests load it, also on Windows: apart from the other one's files. -->
+  <PropertyGroup Condition="'$(LinuxOnly)'=='true'">
+    <IntermediateOutputPath>obj/linux-only/</IntermediateOutputPath>
+    <OutputPath>bin/linux-only/</OutputPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.23" />
@@ -32,16 +39,21 @@
     <AvaloniaResource Include="Assets/**" Exclude="Assets/**/*.txt" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="AstroHybrid.App.Tests" />
+    <InternalsVisibleTo Include="AstroHybrid.App.Tests;AstroHybrid.Linux.Tests" />
   </ItemGroup>
-  <!-- What installs, prepares and starts the game: the same tested code as before, without its old window. -->
-  <ItemGroup Condition="'$(WindowsLauncher)'=='true'">
+  <!-- What installs, prepares and starts the game: the same tested code as before, without its old windows. -->
+  <ItemGroup>
     <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
     <Compile Include="../AstroHybrid.App/Models/*.cs" LinkBase="Core/Models" />
     <Compile Include="../AstroHybrid.App/Services/**/*.cs" LinkBase="Core/Services" />
     <EmbeddedResource Include="Text/Languages/*.json" LogicalName="words.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../AstroHybrid.App/Resources/controller-prompts.bin" LogicalName="AstroHybrid.App.Resources.controller-prompts.bin" />
     <EmbeddedResource Include="../AstroHybrid.App/Resources/astrohybrid-fork-patches.json" LogicalName="AstroHybrid.App.Resources.astrohybrid-fork-patches.json" />
-    <EmbeddedResource Include="../AstroHybrid.App.Avalonia/Assets/Fonts/selawkb.ttf" LogicalName="AstroHybrid.App.Resources.selawkb.ttf" />
+    <EmbeddedResource Include="../AstroHybrid.App/Resources/selawkb.ttf" LogicalName="AstroHybrid.App.Resources.selawkb.ttf" />
+  </ItemGroup>
+  <!-- On Linux these four do the same through Tools/linux, with the same names: the pages are one and the same. -->
+  <ItemGroup>
+    <Compile Remove="Linux/**" Condition="'$(WindowsLauncher)'=='true'" />
+    <Compile Remove="../AstroHybrid.App/Services/LauncherService.cs;../AstroHybrid.App/Services/InstallationManager.cs;../AstroHybrid.App/Services/BuildManager.cs" Condition="'$(WindowsLauncher)'!='true'" />
   </ItemGroup>
 </Project>

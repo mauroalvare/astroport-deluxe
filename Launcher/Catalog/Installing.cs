@@ -40,7 +40,7 @@ public static partial class Options
 
         new()
         {
-            Id = "shader-mode", Room = Room.Install, Group = ShaderWord, Kind = Kind.Segments,
+            Id = "shader-mode", Linux = false, Room = Room.Install, Group = ShaderWord, Kind = Kind.Segments,
             Name = new("Preparation"),
             Line = new("Done once, so the game does not stutter while you play."),
             Detail = () => new("Normal takes about two minutes and covers almost everything you will see. Advanced adds the rest of the levels: it takes longer, uses more disk and is worth it on a slow processor."),
@@ -50,7 +50,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "shader-now", Room = Room.Install, Group = ShaderWord, Kind = Kind.Action,
+            Id = "shader-now", Linux = false, Room = Room.Install, Group = ShaderWord, Kind = Kind.Action,
             Name = new("Prepare now"),
             Line = new("Otherwise it is done the next time you press Play."),
             LineNow = s => s.Shaders switch
@@ -77,11 +77,12 @@ public static partial class Options
         {
             Id = "rebuild", Room = Room.Install, Group = Fixing, Kind = Kind.Action,
             Name = new("Start from scratch"),
-            Line = new("Also deletes the shaders, which are prepared again."),
+            Line = Here.Linux ? new("Also deletes the shaders, which are made again while you play.") : new("Also deletes the shaders, which are prepared again."),
             Detail = () => new("For when Repair was not enough. It keeps your progress and your settings."),
             Also = "rebuild", Button = new("Rebuild"), Closed = NeedsGame,
             Do = s => Ask.Open(new("Rebuild the game?"),
-                new("The shaders are deleted and prepared again: about four minutes in all. Your progress and your settings stay."),
+                Here.Linux ? new("It is made again from your copy. Your progress and your settings stay.")
+                    : new("The shaders are deleted and prepared again: about four minutes in all. Your progress and your settings stay."),
                 new("Rebuild"), () => Shell.Current.Begin(() => _ = s.Journey.RepairAsync(true))),
         },
         new()

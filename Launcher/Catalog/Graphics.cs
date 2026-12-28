@@ -66,6 +66,7 @@ public static partial class Options
         Models.Concat(OldModels.Where(m => m.Value == s.Settings.DlssPreset));
 
     private const int FsrFrames = 100;
+    private static readonly Say NoFsr = new("Its files are missing from this installation.");
 
     private static readonly Say NeedsRtx40 = new("Needs a GeForce RTX 40 or newer.");
     private static readonly Say NeedsDlss = new("Works only with NVIDIA DLSS as the upscaler.");
@@ -86,7 +87,7 @@ public static partial class Options
         }
         else list.Add((1, new Choice("NVIDIA", "", Closed: closed)));
         list.Add((FsrFrames, new Choice("AMD FSR 2x", new Say("Works on any card and with any upscaler."),
-            Closed: s.FsrFrameGenInstalled ? default : new Say("Its files are missing from this installation."))));
+            Closed: s.FsrFrameGenInstalled ? default : NoFsr)));
         return list;
     }
 
@@ -99,7 +100,8 @@ public static partial class Options
             Id = "resolution", Room = Room.Graphics, Group = Image, Kind = Kind.Picker,
             Name = new("Resolution"),
             Line = new("The size of the picture sent to the screen."),
-            Detail = () => new("The one of your screen looks best. If you need more frames, lower the DLSS or FSR quality first: it costs less sharpness than a smaller resolution."),
+            Detail = () => Here.Linux ? new("The one of your screen looks best. A smaller one gives more FPS and a softer picture.")
+                : new("The one of your screen looks best. If you need more frames, lower the DLSS or FSR quality first: it costs less sharpness than a smaller resolution."),
             Fps = Lots, Picture = new("Sharper when higher"), Also = "size 4k 1440p 1080p ultrawide 21:9 32:9",
             Values = Sizes, Choices = s => Sizes(s).Select(i => SizeChoice(s, i)).ToArray(),
             Read = s => s.Size, Write = (s, v) => s.Size = (int)v,
@@ -130,11 +132,13 @@ public static partial class Options
             Id = "upscaler", Room = Room.Graphics, Group = Image, Kind = Kind.Picker,
             Name = new("Upscaling"),
             Line = new("Who turns the game's picture into your resolution."),
-            Detail = () => new("The game draws fewer pixels and a technique rebuilds the rest. DLSS gives the best result on GeForce RTX cards; FSR works on all of them, and XeSS is made for Intel Arc."),
-            Fps = Lots, Picture = new("DLSS and XeSS are sharper than the game's own"), Also = "dlss fsr xess upscaler upscaling nvidia amd intel",
-            Values = s => new[] { -1 }.Concat(s.Pc.SupportsDlss ? [1] : Array.Empty<int>()).Append(2).Concat(s.Pc.SupportsXess && s.XessInstalled ? [3] : Array.Empty<int>()).Append(0).ToArray(),
+            Detail = () => Here.Linux ? new("The game draws fewer pixels and a technique rebuilds the rest. FSR works on every card.")
+                : new("The game draws fewer pixels and a technique rebuilds the rest. DLSS gives the best result on GeForce RTX cards; FSR works on all of them, and XeSS is made for Intel Arc."),
+            Fps = Lots, Picture = Here.Linux ? new("FSR is sharper than the game's own") : new("DLSS and XeSS are sharper than the game's own"), Also = "dlss fsr xess upscaler upscaling nvidia amd intel",
+            Values = s => Here.Linux ? [2, 0] : new[] { -1 }.Concat(s.Pc.SupportsDlss ? [1] : Array.Empty<int>()).Append(2).Concat(s.Pc.SupportsXess && s.XessInstalled ? [3] : Array.Empty<int>()).Append(0).ToArray(),
             Choices = s =>
             {
+                if (Here.Linux) return [new("AMD FSR", new Say("Works on every card."), Closed: s.Fsr.Any ? default : NoFsr), new(new Say("The game's own"), new Say("The softest picture."))];
                 var auto = UpscalerName(HardwareDetector.RecommendUpscaler(s.Pc, s.Settings.Size, s.XessInstalled));
                 var list = new List<Choice> { new(new Say("Automatic"), new Say($"The best for this card: {auto}.")) };
                 if (s.Pc.SupportsDlss) list.Add(new("NVIDIA DLSS", new Say("The sharpest on GeForce RTX.")));
@@ -143,14 +147,14 @@ public static partial class Options
                 list.Add(new(new Say("The game's own"), new Say("The softest picture.")));
                 return list;
             },
-            Read = s => s.UpscaleAuto ? -1 : s.Upscale,
+            Read = s => s.UpscaleAuto && !Here.Linux ? -1 : s.Upscale,
             Write = (s, v) => { s.UpscaleAuto = v < 0; if (v >= 0) s.Upscale = (int)v; },
             // The one Automatic would take is as good when it was chosen by hand.
-            Best = s => !s.Settings.UpscaleAuto && s.Settings.Upscale == s.Best.Upscale ? s.Best.Upscale : -1,
+            Best = s => Here.Linux || !s.Settings.UpscaleAuto && s.Settings.Upscale == s.Best.Upscale ? s.Best.Upscale : -1,
         },
         new()
         {
-            Id = "dlss", Room = Room.Graphics, Group = Image, Kind = Kind.Picker,
+            Id = "dlss", Linux = false, Room = Room.Graphics, Group = Image, Kind = Kind.Picker,
             Name = new("DLSS quality"),
             Line = new("How much of the picture is drawn and how much is rebuilt."),
             Detail = () => new("The first thing to lower when you need more frames: from DLAA to Quality the difference is hard to see while playing."),
@@ -163,7 +167,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "dlss-model", Room = Room.Graphics, Group = Image, Kind = Kind.Picker,
+            Id = "dlss-model", Linux = false, Room = Room.Graphics, Group = Image, Kind = Kind.Picker,
             Name = new("DLSS model"),
             Line = new("The neural network that rebuilds the picture."),
             LineNow = s => ModelsFor(s).FirstOrDefault(m => m.Value == s.Settings.DlssPreset).Line,
@@ -180,12 +184,17 @@ public static partial class Options
             Name = new("FSR version"),
             Line = new("Automatic uses the newest your card can run."),
             Picture = new("FSR 4 is the sharpest"), Shown = s => s.Settings.Upscale == 2,
-            Choices = _ => [new(new Say("Automatic|version or card")), new("FSR 4", new Say("Radeon RX 6000 or newer.")), new("FSR 3.1", new Say("Any card.")), new("FSR 2.3", new Say("Any card. The oldest."))],
+            Values = _ => Here.Linux ? [0, 1, 2] : [0, 1, 2, 3],
+            Choices = s =>
+            [
+                new(new Say("Automatic|version or card")), new("FSR 4", new Say("Radeon RX 6000 or newer."), Closed: s.Fsr.Four ? default : NoFsr),
+                new("FSR 3.1", new Say("Any card."), Closed: s.Fsr.Three ? default : NoFsr), .. Here.Linux ? Array.Empty<Choice>() : [new("FSR 2.3", new Say("Any card. The oldest."))],
+            ],
             Read = s => s.FsrVersion, Write = (s, v) => s.FsrVersion = (int)v,
         },
         new()
         {
-            Id = "fsr-sharpness", Room = Room.Graphics, Group = Image, Kind = Kind.Amount,
+            Id = "fsr-sharpness", Linux = false, Room = Room.Graphics, Group = Image, Kind = Kind.Amount,
             Name = new("FSR sharpness"),
             Line = new("Emphasises edges. Too much leaves halos."),
             Fps = Little, Shown = s => s.Settings.Upscale == 2, Range = (0, 100, 5), Amount = v => $"{v:0} %",
@@ -235,7 +244,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "hdr", Room = Room.Graphics, Group = Image, Kind = Kind.Segments,
+            Id = "hdr", Linux = false, Room = Room.Graphics, Group = Image, Kind = Kind.Segments,
             Name = "HDR",
             Line = new("Brighter lights and deeper darks on HDR screens."),
             Detail = () => new("Automatic turns it on when Windows is showing HDR on the game's screen. Calibrate it once so the game knows how bright your screen gets."),
@@ -248,7 +257,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "hdr-calibrate", Room = Room.Graphics, Group = Image, Kind = Kind.Action,
+            Id = "hdr-calibrate", Linux = false, Room = Room.Graphics, Group = Image, Kind = Kind.Action,
             Name = new("Calibrate HDR"),
             Line = new("Three quick screens to find how bright yours gets."),
             Button = new("Calibrate"), Do = s => HdrTuning.Start(s),
@@ -257,7 +266,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "hdr-white", Room = Room.Graphics, Group = Image, Kind = Kind.Amount,
+            Id = "hdr-white", Linux = false, Room = Room.Graphics, Group = Image, Kind = Kind.Amount,
             Name = new("Brightness of menus"),
             Line = new("Also of mid-tones. 300 is the game's own."),
             Shown = s => HdrOptions.ClampMode(s.Settings.HdrMode) != HdrOptions.Off, Range = (HdrOptions.MinPaperWhite, HdrOptions.MaxPaperWhite, 10), Amount = v => $"{v:0} nits",
@@ -300,7 +309,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "frames", Room = Room.Graphics, Group = Motion, Kind = Kind.Picker,
+            Id = "frames", Linux = false, Room = Room.Graphics, Group = Motion, Kind = Kind.Picker,
             Name = new("Frame generation"),
             Line = new("Adds invented frames between the real ones."),
             Detail = () => new("Motion looks smoother, but the controls do not answer any faster and the score can shimmer in quick movements. It helps on 120 Hz screens or faster, with at least 45 real frames."),
@@ -311,7 +320,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "frames-target", Room = Room.Graphics, Group = Motion, Kind = Kind.Picker,
+            Id = "frames-target", Linux = false, Room = Room.Graphics, Group = Motion, Kind = Kind.Picker,
             Name = new("Target on screen"),
             Line = new("Counting real and added frames."),
             Detail = () => new("Keep it at or below the refresh rate of your screen: above it, motion gets uneven."),

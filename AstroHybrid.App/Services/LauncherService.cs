@@ -1333,6 +1333,10 @@ namespace AstroHybrid.App.Services
 
         // AMD's FSR frame generation runtime next to the game (the loader the FSR upscaler uses as well, and
         // the frame generation DLL): the FSR frame generation option is offered only with both.
+        // The renderer brings every FSR on Windows, and the sound follows Windows.
+        public static (bool Three, bool Four, bool Any) FsrReady(string rootDirectory, int gpu) => (true, true, true);
+        public static IReadOnlyList<(string Name, string Label)> Sinks() => Array.Empty<(string, string)>();
+
         public static bool FsrFrameGenRuntimeAvailable(string rootDirectory)
         {
             var folder = Path.Combine(rootDirectory, "Build", "RunHybrid");

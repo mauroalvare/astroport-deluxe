@@ -55,6 +55,9 @@ namespace AstroHybrid.App.Services
 
         public HardwareInfo DetectHardware()
         {
+#if !WINDOWS
+            return Astroport.Linux.LinuxPc.Read();
+#else
             var info = new HardwareInfo();
 
             // Detect GPU: every adapter, not only the one that drives the desktop. On a laptop the
@@ -107,6 +110,7 @@ namespace AstroHybrid.App.Services
             (info.CpuName, info.CpuThreads) = WindowsDevices.Processor();
 
             return info;
+#endif
         }
 
         // Every adapter Windows knows about, with integrated/discrete classified and the NVIDIA
@@ -500,6 +504,8 @@ namespace AstroHybrid.App.Services
 
         internal static int RecommendUpscaler(HardwareInfo pc, int size, bool xessInstalled)
         {
+            // DLSS and XeSS are Windows programs. FSR is there on Linux for whoever chooses it.
+            if (!OperatingSystem.IsWindows()) return 0;
             if (pc.RtxSeries >= 20)
             {
                 if (size < 0 || size >= AppSettings.ResolutionPresets.Length)

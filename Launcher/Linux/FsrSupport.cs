@@ -5,7 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace AstroHybrid.App.Avalonia.Services;
+namespace Astroport.Linux;
 
 public enum FsrProviderState
 {
@@ -19,7 +19,6 @@ public enum FsrProviderState
 
 public sealed record FsrProviderStatus(
     string Mode,
-    string Label,
     FsrProviderState State,
     string? DirectoryPath,
     string? LibraryPath,
@@ -33,8 +32,7 @@ public sealed record FsrInspection(
     string RuntimeMessage,
     VulkanDevices.DeviceCapabilities Device,
     FsrProviderStatus Fsr3,
-    FsrProviderStatus Fsr4,
-    string FrameGenerationNote)
+    FsrProviderStatus Fsr4)
 {
     public bool AnyUpscalerReady => Fsr3.Ready || Fsr4.Ready;
 
@@ -44,57 +42,6 @@ public sealed record FsrInspection(
         "fsr4" => Fsr4,
         _ => null,
     };
-
-    public string BuildUpscaleNote(string? selectedMode)
-    {
-        if (!RuntimeSupported)
-        {
-            return RuntimeMessage;
-        }
-
-        if (selectedMode == "fsr3" && Fsr3.Ready)
-        {
-            return $"FSR 3.1 active ({DeviceSummary()}). Uses the game's dynamic render resolution; Frame Generation stays separate and off.";
-        }
-
-        if (selectedMode == "fsr4" && Fsr4.Ready)
-        {
-            return $"FSR 4.1.2 active ({DeviceSummary()}). Uses the game's dynamic render resolution; Frame Generation stays separate and off.";
-        }
-
-        if (AnyUpscalerReady)
-        {
-            var notes = new List<string>();
-            if (Fsr3.Ready) notes.Add("FSR 3.1 ready");
-            if (Fsr4.Ready) notes.Add("FSR 4.1.2 ready");
-            else if (Fsr4.State is FsrProviderState.Incomplete or FsrProviderState.InvalidLibrary or FsrProviderState.DeviceIncompatible)
-                notes.Add(Fsr4.Message);
-            if (!Fsr3.Ready && Fsr3.State != FsrProviderState.Missing)
-                notes.Add(Fsr3.Message);
-            return $"{string.Join(". ", notes)} ({DeviceSummary()}). Upscaling is independent of Frame Generation.";
-        }
-
-        // Neither provider is ready: show the most actionable reason first.
-        var prioritized = new[] { Fsr3, Fsr4 }
-            .OrderBy(p => p.State switch
-            {
-                FsrProviderState.DeviceIncompatible => 0,
-                FsrProviderState.InvalidLibrary => 1,
-                FsrProviderState.Incomplete => 2,
-                _ => 3,
-            })
-            .First();
-
-        if (prioritized.State != FsrProviderState.Missing)
-        {
-            return $"{prioritized.Message} Falling back to the game's own temporal upscaler.";
-        }
-
-        return "No Linux FSR provider is installed (expected Build/fsr3/libamd_fidelityfx_fsr3_vk.so or Build/RunHybrid/fsr3/). Falling back to the game's own temporal upscaler; see Docs/LINUX.md.";
-    }
-
-    private string DeviceSummary() =>
-        Device.Available ? $"{Device.Name}, Vulkan {Device.ApiVersion}" : "Vulkan device not probed";
 }
 
 /// <summary>
@@ -106,12 +53,6 @@ public sealed record FsrInspection(
 /// </summary>
 public static class FsrSupport
 {
-    public const string Fsr3Label = "FSR 3.1 - FidelityFX (Linux Vulkan)";
-    public const string Fsr4Label = "FSR 4.1.2 - FidelityFX (experimental)";
-
-    public const string FrameGenerationDisabledNote =
-        "Frame Generation is separate from Upscaling and stays off on Linux: DLSS-G is Windows-only, and Linux FSR 3.1 FG is untested and can hang the GPU.";
-
     private const string Fsr3LibraryName = "libamd_fidelityfx_fsr3_vk.so";
     private const string Fsr4LoaderName = "libamd_fidelityfx_loader_vk.so";
     private const string Fsr4UpscalerName = "libamd_fidelityfx_upscaler_vk.so";
@@ -141,8 +82,7 @@ public static class FsrSupport
             RuntimeMessage: runtimeMessage,
             Device: device,
             Fsr3: fsr3,
-            Fsr4: fsr4,
-            FrameGenerationNote: FrameGenerationDisabledNote);
+            Fsr4: fsr4);
     }
 
     /// <summary>
@@ -176,7 +116,7 @@ public static class FsrSupport
                 return (true, "kyty_gpu.so supports Linux FSR upscaling.");
             }
 
-            return (false, "This kyty_gpu.so build does not include Linux FSR upscaling support (built without Linux FSR patch). Update or rebuild kyty_gpu.so; falling back to the game's own temporal upscaler.");
+            return (false, "This kyty_gpu.so build does not include Linux FSR upscaling support (built without Linux FSR patch). Update or rebuild kyty_gpu.so.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -208,43 +148,43 @@ public static class FsrSupport
 
         if (foundLib is null)
         {
-            return new FsrProviderStatus("fsr3", Fsr3Label, FsrProviderState.Missing, null, null,
+            return new FsrProviderStatus("fsr3", FsrProviderState.Missing, null, null,
                 $"FSR 3.1 provider ({Fsr3LibraryName}) is not installed under Build/RunHybrid/fsr3 or Build/fsr3.");
         }
 
         if (!runtimeSupported)
         {
-            return new FsrProviderStatus("fsr3", Fsr3Label, FsrProviderState.RuntimeUnsupported, foundDir, foundLib,
+            return new FsrProviderStatus("fsr3", FsrProviderState.RuntimeUnsupported, foundDir, foundLib,
                 runtimeMessage);
         }
 
         var (elfOk, elfError) = ValidateElf64X64SharedObject(foundLib);
         if (!elfOk)
         {
-            return new FsrProviderStatus("fsr3", Fsr3Label, FsrProviderState.InvalidLibrary, foundDir, foundLib,
+            return new FsrProviderStatus("fsr3", FsrProviderState.InvalidLibrary, foundDir, foundLib,
                 $"FSR 3.1 provider is invalid ({elfError}).");
         }
 
         var (loadOk, loadError) = loaderProbe(foundLib);
         if (!loadOk)
         {
-            return new FsrProviderStatus("fsr3", Fsr3Label, FsrProviderState.InvalidLibrary, foundDir, foundLib,
+            return new FsrProviderStatus("fsr3", FsrProviderState.InvalidLibrary, foundDir, foundLib,
                 $"FSR 3.1 provider failed to load ({loadError}).");
         }
 
         if (!device.Available)
         {
-            return new FsrProviderStatus("fsr3", Fsr3Label, FsrProviderState.DeviceIncompatible, foundDir, foundLib,
+            return new FsrProviderStatus("fsr3", FsrProviderState.DeviceIncompatible, foundDir, foundLib,
                 $"No compatible Vulkan device detected for FSR 3.1 ({device.Error ?? "Vulkan unavailable"}).");
         }
 
         if (!device.SupportsFsr3)
         {
-            return new FsrProviderStatus("fsr3", Fsr3Label, FsrProviderState.DeviceIncompatible, foundDir, foundLib,
+            return new FsrProviderStatus("fsr3", FsrProviderState.DeviceIncompatible, foundDir, foundLib,
                 $"Selected Vulkan device ({device.Name}) lacks a compute queue required by FSR 3.1.");
         }
 
-        return new FsrProviderStatus("fsr3", Fsr3Label, FsrProviderState.Ready, foundDir, foundLib,
+        return new FsrProviderStatus("fsr3", FsrProviderState.Ready, foundDir, foundLib,
             $"FSR 3.1 provider ready at {foundLib}.");
     }
 
@@ -309,44 +249,44 @@ public static class FsrSupport
         {
             if (bestPartialReason is not null)
             {
-                return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.Incomplete, bestPartialDir, null,
+                return new FsrProviderStatus("fsr4", FsrProviderState.Incomplete, bestPartialDir, null,
                     bestPartialReason);
             }
 
-            return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.Missing, null, null,
+            return new FsrProviderStatus("fsr4", FsrProviderState.Missing, null, null,
                 "Optional FSR 4.1.2 provider is not installed.");
         }
 
         if (!runtimeSupported)
         {
-            return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.RuntimeUnsupported, foundDir, foundLoader,
+            return new FsrProviderStatus("fsr4", FsrProviderState.RuntimeUnsupported, foundDir, foundLoader,
                 runtimeMessage);
         }
 
         var (loaderElfOk, loaderElfError) = ValidateElf64X64SharedObject(foundLoader);
         if (!loaderElfOk)
         {
-            return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.InvalidLibrary, foundDir, foundLoader,
+            return new FsrProviderStatus("fsr4", FsrProviderState.InvalidLibrary, foundDir, foundLoader,
                 $"FSR 4.1.2 loader is invalid ({loaderElfError}).");
         }
 
         var (upscalerElfOk, upscalerElfError) = ValidateElf64X64SharedObject(foundUpscaler);
         if (!upscalerElfOk)
         {
-            return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.InvalidLibrary, foundDir, foundUpscaler,
+            return new FsrProviderStatus("fsr4", FsrProviderState.InvalidLibrary, foundDir, foundUpscaler,
                 $"FSR 4.1.2 upscaler library is invalid ({upscalerElfError}).");
         }
 
         var (loadOk, loadError) = loaderProbe(foundLoader);
         if (!loadOk)
         {
-            return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.InvalidLibrary, foundDir, foundLoader,
+            return new FsrProviderStatus("fsr4", FsrProviderState.InvalidLibrary, foundDir, foundLoader,
                 $"FSR 4.1.2 loader failed to load ({loadError}).");
         }
 
         if (!device.Available)
         {
-            return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.DeviceIncompatible, foundDir, foundLoader,
+            return new FsrProviderStatus("fsr4", FsrProviderState.DeviceIncompatible, foundDir, foundLoader,
                 $"No compatible Vulkan device detected for FSR 4.1.2 ({device.Error ?? "Vulkan unavailable"}).");
         }
 
@@ -355,11 +295,11 @@ public static class FsrSupport
             var missingExts = new List<string>();
             if (!device.HasCooperativeMatrix) missingExts.Add("VK_KHR_cooperative_matrix");
             if (!device.HasShaderFloat8) missingExts.Add("VK_EXT_shader_float8");
-            return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.DeviceIncompatible, foundDir, foundLoader,
+            return new FsrProviderStatus("fsr4", FsrProviderState.DeviceIncompatible, foundDir, foundLoader,
                 $"GPU ({device.Name}) lacks {string.Join(" and ", missingExts)} required by FSR 4.1.2; use FSR 3.1 instead.");
         }
 
-        return new FsrProviderStatus("fsr4", Fsr4Label, FsrProviderState.Ready, foundDir, foundLoader,
+        return new FsrProviderStatus("fsr4", FsrProviderState.Ready, foundDir, foundLoader,
             $"FSR 4.1.2 provider ready at {foundDir}.");
     }
 

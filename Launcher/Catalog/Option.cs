@@ -41,6 +41,9 @@ public sealed class Option
     public Func<Session, Say> ButtonNow { get; init; } = _ => default;
     private Say Word => ButtonNow(S) is { Empty: false } now ? now : Button;
 
+    /// <summary>False when the game cannot do it on that system.</summary>
+    public bool Windows { get; init; } = true;
+    public bool Linux { get; init; } = true;
     public Func<Session, bool> Shown { get; init; } = _ => true;
     /// <summary>Why it cannot be used now.</summary>
     public Func<Session, Say> Closed { get; init; } = _ => default;

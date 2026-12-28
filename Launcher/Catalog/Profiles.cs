@@ -104,7 +104,7 @@ public static class Profiles
 
     public static AppSettings BestFor(Session session)
     {
-        var best = new AppSettings();
+        var best = SettingsManager.New();
         Recommended(session).Apply(best, session);
         best.RumblePercent = 70;
         return best;

@@ -49,9 +49,9 @@ public sealed class Session
         Store = new SettingsManager(root);
         Game = new LauncherService(root);
         Installer = new InstallationManager(root, Store);
-        _hardware = Task.Run(() => (new HardwareDetector().DetectHardware(), HdrDisplay.Primary()));
-        _fresh = !File.Exists(Store.GetSettingsPath());
         Settings = Store.Load();
+        _fresh = Store.IsNew;
+        _hardware = Task.Run(() => (new HardwareDetector().DetectHardware(), OperatingSystem.IsWindows() ? HdrDisplay.Primary() : null));
         Text.Say.Use(Text.Tongue.Find(Settings.LauncherLanguage));
     }
 
@@ -81,6 +81,7 @@ public sealed class Session
     public async Task LoadAsync()
     {
         await ReadInstallAsync();
+        if (Here.Linux) (Fsr, Sinks) = await Task.Run(() => (LauncherService.FsrReady(Root, Settings.Gpu), LauncherService.Sinks()));
         Loaded = true;
         Changed?.Invoke();
         await CheckShadersAsync();
@@ -106,6 +107,10 @@ public sealed class Session
     private bool? _xess;
     public bool FsrFrameGenInstalled => _fsr ??= LauncherService.FsrFrameGenRuntimeAvailable(Root);
     private bool? _fsr;
+    /// <summary>Which FSR this installation and this card have. On Windows all of them come in the renderer.</summary>
+    public (bool Three, bool Four, bool Any) Fsr { get; private set; } = (true, true, true);
+    /// <summary>The sound outputs, on Linux.</summary>
+    public IReadOnlyList<(string Name, string Label)> Sinks { get; private set; } = [];
     public string RunHybrid => Path.Combine(Root, "Build", "RunHybrid");
 
     /// <summary>Every change of a setting passes here: applied, kept consistent, shown and saved.</summary>
@@ -149,7 +154,8 @@ public sealed class Session
 
     public async Task CheckShadersAsync()
     {
-        if (!Install.IsInstalled || Journey.Busy) { Shaders = ShaderState.Unknown; Changed?.Invoke(); return; }
+        // On Linux the renderer compiles them while the game opens.
+        if (!Install.IsInstalled || Journey.Busy || Here.Linux) { Shaders = ShaderState.Unknown; Changed?.Invoke(); return; }
         Shaders = ShaderState.Checking;
         try
         {

@@ -29,12 +29,12 @@ internal static class Program
     /// <summary>For cards or programs that draw over the screen and upset the launcher (#110, #137).</summary>
     internal static bool Plain => Environment.GetEnvironmentVariable("ASTROHYBRID_SOFTWARE_RENDER") == "1" || Environment.GetCommandLineArgs().Contains("--software-render", StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The first folder from the program upwards that holds Run-AstroHybrid.bat, else the program's own.</summary>
+    /// <summary>The first folder from the program upwards that holds what starts the game, else the program's own.</summary>
     internal static string FindRoot()
     {
         if (Environment.GetEnvironmentVariable("ASTROPORT_ROOT") is { Length: > 0 } chosen) return chosen;
         for (var folder = new DirectoryInfo(AppPath.Directory); folder is not null; folder = folder.Parent)
-            if (File.Exists(Path.Combine(folder.FullName, "Run-AstroHybrid.bat"))) return folder.FullName;
+            if (File.Exists(Path.Combine(folder.FullName, OperatingSystem.IsWindows() ? "Run-AstroHybrid.bat" : "Tools/linux/astrohybrid.py"))) return folder.FullName;
         return AppPath.Directory;
     }
 }

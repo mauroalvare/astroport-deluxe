@@ -17,8 +17,8 @@ internal static class Headless
     {
         if (args.Length == 0) return null;
         // Before anything else: a broken joystick driver may take this process down, and only this one.
-        if (args is ["--probe-legacy-controllers"]) return ControllerDetector.RunLegacyProbe();
-        if (args.Length >= 2 && args[0] == HdrCalibration.Argument) return HdrCalibration.Run(args);
+        if (OperatingSystem.IsWindows() && args is ["--probe-legacy-controllers"]) return ControllerDetector.RunLegacyProbe();
+        if (OperatingSystem.IsWindows() && args.Length >= 2 && args[0] == HdrCalibration.Argument) return HdrCalibration.Run(args);
         return args switch
         {
             ["--setup", var copy] => Setup(copy).GetAwaiter().GetResult(),
@@ -52,7 +52,7 @@ internal static class Headless
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(log)!);
-            var features = await new GameSetup(root).RunAsync(copy, new InlineProgress<(int Percent, string Message)>(p =>
+            var features = await new InstallationManager(root).SetupAsync(copy, new InlineProgress<(int Percent, string Message)>(p =>
             {
                 Note($"{p.Percent,3}% {p.Message}");
                 // RecompLauncher shows these lines while it sets the game up.
@@ -74,7 +74,7 @@ internal static class Headless
     {
         var root = Program.FindRoot();
         // RecompLauncher follows this process, not the game it starts.
-        if (!HeadlessProcessLifetime.TryAttach(out var problem)) Log.Write("Could not attach headless process lifetime job: " + problem);
+        if (OperatingSystem.IsWindows() && !HeadlessProcessLifetime.TryAttach(out var problem)) Log.Write("Could not attach headless process lifetime job: " + problem);
         try
         {
             var (_, settings) = Open(root);

@@ -58,14 +58,15 @@ public sealed class Segments : Control, IEditor
     private readonly Action<int> _set;
     private readonly TextBlock[] _labels;
     private readonly Glide _left, _right, _press;
-    private readonly double _height;
+    private readonly double _height, _size, _padding;
+    private double _ends;
     private bool _placed;
 
     public Segments(IReadOnlyList<string> labels, Func<int> get, Action<int> set, double height = 32, double size = 13.5, double padding = 14)
     {
         _get = get;
         _set = set;
-        _height = height;
+        (_height, _size, _padding) = (height, size, padding);
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         _labels = labels.Select(text =>
@@ -85,9 +86,24 @@ public sealed class Segments : Control, IEditor
 
     protected override Size MeasureOverride(Size available)
     {
-        double width = 0;
-        foreach (var label in _labels) { label.Measure(Size.Infinity); width += label.DesiredSize.Width; }
-        return new Size(width + 6, _height);
+        // When the words of a language do not fit, first the space around them gives way and then their size.
+        var width = Wide(_padding, _size);
+        if (width > available.Width) width = Wide(Math.Max(7, _padding - (width - available.Width) / (2 * _labels.Length) - 0.5), _size);
+        if (width > available.Width) width = Wide(7, Math.Max(11.5, _size * available.Width / width - 0.1));
+        return new Size(width, _height);
+    }
+
+    private double Wide(double padding, double size)
+    {
+        double width = 6;
+        foreach (var label in _labels)
+        {
+            label.Margin = new Thickness(padding, 0);
+            label.FontSize = size;
+            label.Measure(Size.Infinity);
+            width += label.DesiredSize.Width;
+        }
+        return width;
     }
 
     protected override Size ArrangeOverride(Size size)
@@ -99,7 +115,8 @@ public sealed class Segments : Control, IEditor
             label.Arrange(new Rect(x, (_height - h) / 2, label.DesiredSize.Width, h));
             x += label.DesiredSize.Width;
         }
-        if (!_placed) { _placed = true; Refresh(false); }
+        if (!_placed || Math.Abs(x - _ends) > 0.5) { _placed = true; Refresh(false); }
+        _ends = x;
         return new Size(x + 3, _height);
     }
 

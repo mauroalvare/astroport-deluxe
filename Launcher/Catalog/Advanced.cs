@@ -8,6 +8,7 @@ namespace Astroport;
 public static partial class Options
 {
     private static readonly Say OldPicture = new("Picture");
+    private static readonly Say Sound = new("Sound");
     private static readonly Say Invented = new("Frame generation");
     private static readonly Say ByHand = new("HDR by hand");
     private static readonly Say Machine = new("Processor and shaders");
@@ -25,7 +26,7 @@ public static partial class Options
     [
         new()
         {
-            Id = "dlss-old", Room = Room.Advanced, Group = OldPicture, Kind = Kind.Segments,
+            Id = "dlss-old", Linux = false, Room = Room.Advanced, Group = OldPicture, Kind = Kind.Segments,
             Name = new("Old DLSS models"),
             Line = new("NVIDIA no longer recommends E and F."),
             Detail = () => new("They belong to the previous generation of DLSS: lighter, softer and with more trail behind moving things. The current ones are chosen in Graphics."),
@@ -44,7 +45,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "fsr-skip", Room = Room.Advanced, Group = OldPicture,
+            Id = "fsr-skip", Linux = false, Room = Room.Advanced, Group = OldPicture,
             Name = new("Rest FSR at full size"),
             Line = new("When there is nothing to enlarge, the game's own filter is used."),
             Fps = new("A few more"), Picture = new("Slightly softer"), Also = "fsr native bypass",
@@ -52,7 +53,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "view-cache", Room = Room.Advanced, Group = OldPicture,
+            Id = "view-cache", Linux = false, Room = Room.Advanced, Group = OldPicture,
             Name = new("Reuse DLSS and XeSS images"),
             Line = new("Experimental. Saves a little work on each frame."),
             Fps = Little, Also = "cache image views", Shown = s => s.Settings.Upscale is 1 or 3, Read = s => s.UpscalerViewCache ? 1 : 0, Write = (s, v) => s.UpscalerViewCache = v > 0,
@@ -60,21 +61,21 @@ public static partial class Options
 
         new()
         {
-            Id = "fg-rtx30", Room = Room.Advanced, Group = Invented,
+            Id = "fg-rtx30", Linux = false, Room = Room.Advanced, Group = Invented,
             Name = new("Try NVIDIA's on older cards"),
             Line = new("Needs an extra program made by others. NVIDIA does not support it."),
             Also = "rtx 20 30 override", Shown = s => s.Pc.SupportsDlss && !s.Pc.SupportsFrameGeneration, Read = s => s.AllowRtx30FgOverride ? 1 : 0, Write = (s, v) => s.AllowRtx30FgOverride = v > 0,
         },
         new()
         {
-            Id = "fg-fit", Room = Room.Advanced, Group = Invented,
+            Id = "fg-fit", Linux = false, Room = Room.Advanced, Group = Invented,
             Name = new("Fit to the screen"),
             Line = new("Experimental. Uses the largest multiple the screen can show."),
             Also = "dlssg display fit hz", Shown = s => s.Settings.FrameGenMode != 0, Closed = NvidiaFrames, Read = s => s.DlssgDisplayFit ? 1 : 0, Write = (s, v) => s.DlssgDisplayFit = v > 0,
         },
         new()
         {
-            Id = "fg-cap", Room = Room.Advanced, Group = Invented,
+            Id = "fg-cap", Linux = false, Room = Room.Advanced, Group = Invented,
             Name = new("Stay under the screen's Hz"),
             Line = new("Experimental. Avoids uneven motion on G-Sync screens."),
             Also = "dlssg cap refresh", Shown = s => s.Settings.FrameGenMode != 0, Closed = NvidiaFrames, Read = s => s.DlssgDisplayCap ? 1 : 0, Write = (s, v) => s.DlssgDisplayCap = v > 0,
@@ -82,7 +83,7 @@ public static partial class Options
 
         new()
         {
-            Id = "hdr-peak", Room = Room.Advanced, Group = ByHand, Kind = Kind.Amount,
+            Id = "hdr-peak", Linux = false, Room = Room.Advanced, Group = ByHand, Kind = Kind.Amount,
             Name = new("Brightest point"),
             Line = new("In small areas, such as the Sun. The calibration sets it."),
             Also = "peak nits", Shown = HdrOn, Range = (350, HdrOptions.MaxPeak, 50), Amount = v => v < HdrOptions.MinPeak ? Auto : $"{v:0}",
@@ -90,7 +91,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "hdr-full", Room = Room.Advanced, Group = ByHand, Kind = Kind.Amount,
+            Id = "hdr-full", Linux = false, Room = Room.Advanced, Group = ByHand, Kind = Kind.Amount,
             Name = new("Brightness of a white screen"),
             Line = new("Lower than the previous one on OLED screens."),
             Also = "full frame nits", Shown = HdrOn, Range = (75, 2000, 25), Amount = v => v < HdrOptions.MinFullFrame ? Auto : $"{v:0}",
@@ -98,7 +99,7 @@ public static partial class Options
         },
         new()
         {
-            Id = "hdr-black", Room = Room.Advanced, Group = ByHand, Kind = Kind.Picker,
+            Id = "hdr-black", Linux = false, Room = Room.Advanced, Group = ByHand, Kind = Kind.Picker,
             Name = new("Darkest point"),
             Line = new("Automatic asks the screen."),
             Also = "black level", Shown = HdrOn, Values = _ => Enumerable.Range(0, Blacks.Length).ToArray(),
@@ -106,6 +107,23 @@ public static partial class Options
             Read = s => s.HdrBlack < 0 ? 0 : Array.IndexOf(Blacks, Blacks.Skip(1).OrderBy(b => Math.Abs(b - s.HdrBlack)).First()), Write = (s, v) => s.HdrBlack = Blacks[(int)v],
         },
 
+        new()
+        {
+            Id = "direct-audio", Windows = false, Room = Room.Advanced, Group = Sound,
+            Name = new("Straight to the output"),
+            Line = new("Skips the programs that change the sound, such as JamesDSP, and their delay."),
+            Also = "audio pipewire direct latency", Read = s => Extras(s).DirectAudio ? 1 : 0, Write = (s, v) => Extras(s).DirectAudio = v > 0,
+        },
+        new()
+        {
+            Id = "audio-sink", Windows = false, Room = Room.Advanced, Group = Sound, Kind = Kind.Picker,
+            Name = new("Output"),
+            Line = new("The speakers or headphones of the game."),
+            Also = "audio sink speakers headphones", Shown = s => Extras(s.Settings).DirectAudio,
+            Values = s => Enumerable.Range(0, Outputs(s).Count).ToArray(),
+            Choices = s => Outputs(s).Select(o => new Choice(o.Name.Length == 0 ? new Say("The one of the desktop") : o.Label)).ToArray(),
+            Read = s => Math.Max(0, Outputs(Session.Current).FindIndex(o => o.Name == Extras(s).AudioSink)), Write = (s, v) => Extras(s).AudioSink = Outputs(Session.Current)[(int)v].Name,
+        },
         new()
         {
             Id = "priority", Room = Room.Advanced, Group = Machine, Kind = Kind.Segments,
@@ -126,14 +144,21 @@ public static partial class Options
         },
         new()
         {
-            Id = "draw-prep", Room = Room.Advanced, Group = Machine,
+            Id = "draw-prep", Linux = false, Room = Room.Advanced, Group = Machine,
             Name = new("Even out the threads that draw"),
             Line = new("Saves around 1.2 ms per frame when other programs are running."),
             Fps = new("Some more with a busy processor"), Also = "draw prep tuning cp spin", Read = s => s.DrawPrepTuning ? 1 : 0, Write = (s, v) => s.DrawPrepTuning = v > 0,
         },
         new()
         {
-            Id = "staging", Room = Room.Advanced, Group = Machine, Kind = Kind.Segments,
+            Id = "draw-parallel", Windows = false, Room = Room.Advanced, Group = Machine,
+            Name = new("Prepare the drawing in parallel"),
+            Line = new("Turn it off only to find where a fault comes from."),
+            Fps = new("Fewer when off"), Also = "draw prep threads", Read = s => s.DrawPrepTuning ? 1 : 0, Write = (s, v) => s.DrawPrepTuning = v > 0,
+        },
+        new()
+        {
+            Id = "staging", Linux = false, Room = Room.Advanced, Group = Machine, Kind = Kind.Segments,
             Name = new("Send data ahead of time"),
             Line = new("On can freeze the game on RTX 50 cards."),
             Also = "async vulkan staging submit", Values = _ => [-1, 0, 1],
@@ -150,7 +175,7 @@ public static partial class Options
 
         new()
         {
-            Id = "physics", Room = Room.Advanced, Group = Rules,
+            Id = "physics", Linux = false, Room = Room.Advanced, Group = Rules,
             Name = new("Physics fixes"),
             Line = new("Everything behaves the same at any number of FPS."),
             Detail = () => new("The game was made to run at 60 FPS. Without these fixes, at 30 some objects do not move as they should and a few places cannot be passed. The scenery detail in Graphics also needs them."),
@@ -166,7 +191,7 @@ public static partial class Options
 
         new()
         {
-            Id = "stutter", Room = Room.Advanced, Group = Doctor, Kind = Kind.Action,
+            Id = "stutter", Linux = false, Room = Room.Advanced, Group = Doctor, Kind = Kind.Action,
             Name = new("Look for causes of stutter"),
             Line = new("Checks whether another open program could be getting in the way."),
             Also = "stutter hitch wallpaper overlay discord", Button = new("Check"), Do = _ => Records.Stutter(),
@@ -180,6 +205,13 @@ public static partial class Options
         },
         new()
         {
+            Id = "own-variables", Windows = false, Room = Room.Advanced, Group = Doctor, Kind = Kind.Action,
+            Name = new("Variables of your own"),
+            Line = new("A file with one per line, to try what has no option."),
+            Also = "environment env kyty anyps5", Button = new("Open"), Do = _ => OpenVariables(),
+        },
+        new()
+        {
             Id = "log-folder", Room = Room.Advanced, Group = Doctor, Kind = Kind.Action,
             Name = new("Record files"),
             Line = new("What the launcher and the game write down while they work."),
@@ -188,4 +220,27 @@ public static partial class Options
     ];
 
     private static readonly Say Auto = new("Automatic");
+
+    /// <summary>The outputs of this PC, the desktop's own first. One that was saved and is not connected stays in the list.</summary>
+    private static List<(string Name, string Label)> Outputs(Session s)
+    {
+        var list = new List<(string Name, string Label)> { ("", "") };
+        list.AddRange(s.Sinks);
+        var saved = Extras(s.Settings).AudioSink;
+        if (!list.Any(o => o.Name == saved)) list.Add((saved, saved));
+        return list;
+    }
+
+    private static void OpenVariables()
+    {
+#if !WINDOWS
+        var file = Linux.LinuxSettings.ExtraFile;
+        if (!File.Exists(file))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "# One NAME=value per line. The game gets them after everything the launcher sets.\n");
+        }
+        Desktop.Open(file);
+#endif
+    }
 }
