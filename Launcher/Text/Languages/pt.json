@@ -737,6 +737,7 @@
  "This version stops by itself while playing. It should be updated to 01.019 before going on.": "Esta versão para sozinha durante o jogo. Convém atualizar para a 01.019 antes de seguir.",
  "Everything here was tested with 01.019. With this one, what does not fit is turned off by itself.": "Tudo aqui foi testado com a 01.019. Com esta, o que não servir se desliga sozinho.",
  "The copy is complete. It is only read, never changed. The game takes 4 GB in {0}, where {1} are free.": "A cópia está completa. Ela só é lida, nunca alterada. O jogo ocupa 4 GB em {0}, onde há {1} livres.",
+ "That is too little: about 5 GB are needed. Free up some space or move the launcher's folder to another disk.": "É muito pouco: são necessários cerca de 5 GB. Libere espaço ou mova a pasta do launcher para outro disco.",
  "Shaders of every level: takes longer and uses more disk. Worth it on a slow processor.": "Shaders de todas as fases: demora mais e usa mais disco. Vale a pena com um processador lento.",
  "The shaders of almost everything you will see, in about two minutes. Recommended.": "Os shaders de quase tudo o que você vai ver, em uns dois minutos. Recomendada.",
  "Choose another": "Escolher outra",

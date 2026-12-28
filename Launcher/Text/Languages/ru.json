@@ -737,6 +737,7 @@
  "This version stops by itself while playing. It should be updated to 01.019 before going on.": "Эта версия сама останавливается во время игры. Лучше обновить её до 01.019, прежде чем продолжать.",
  "Everything here was tested with 01.019. With this one, what does not fit is turned off by itself.": "Всё здесь проверено с 01.019. С этой версией неподходящее отключится само.",
  "The copy is complete. It is only read, never changed. The game takes 4 GB in {0}, where {1} are free.": "Копия полная. Она только читается и никогда не меняется. Игра займёт 4 ГБ на {0}, где свободно {1}.",
+ "That is too little: about 5 GB are needed. Free up some space or move the launcher's folder to another disk.": "Этого мало: нужно около 5 ГБ. Освободите место или перенесите папку лаунчера на другой диск.",
  "Shaders of every level: takes longer and uses more disk. Worth it on a slow processor.": "Шейдеры всех уровней: дольше и больше места на диске. Полезно при слабом процессоре.",
  "The shaders of almost everything you will see, in about two minutes. Recommended.": "Шейдеры почти всего, что вы увидите, примерно за две минуты. Рекомендуется.",
  "Choose another": "Выбрать другую",

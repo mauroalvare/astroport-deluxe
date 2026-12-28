@@ -281,7 +281,8 @@ public sealed class HomePage : Panel, IPage
                 : new Say("The shaders of almost everything you will see, in about two minutes. Recommended.");
         };
         var parts = new List<Control> { Heading(title), text };
-        if (!note.Empty) { var warn = Small(note, 14); warn.Foreground = Look.Warm; parts.Add(warn); }
+        Say space = Troubles.FreeSpace(S) < 5L << 30 ? new("That is too little: about 5 GB are needed. Free up some space or move the launcher's folder to another disk.") : default;
+        foreach (var said in new[] { space, note }.Where(n => !n.Empty)) { var warn = Small(said, 14); warn.Foreground = Look.Warm; parts.Add(warn); }
         if (!Here.Linux) parts.AddRange([shaders, line]);
         parts.AddRange([Buttons(28, go, Link(new Say("Choose another"), J.Choose))]);
         return Stack([.. parts]);

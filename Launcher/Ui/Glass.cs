@@ -153,7 +153,6 @@ public sealed class Glass : Panel
     public void Remove(Control layer) { Children.Remove(layer); _ring.Follow(false); }
     public Control? Top => Children.Count > 1 ? Children[^2] as Control : null;
 
-    public void CloseTop() { if (Top is ILayer layer) layer.Close(); }
 }
 
 public interface ILayer { void Close(); }

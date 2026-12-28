@@ -737,6 +737,7 @@
  "This version stops by itself while playing. It should be updated to 01.019 before going on.": "此版本在游玩时会自行停止。建议先更新到 01.019 再继续。",
  "Everything here was tested with 01.019. With this one, what does not fit is turned off by itself.": "这里的一切均以 01.019 测试。使用此版本时，不适用的部分会自动关闭。",
  "The copy is complete. It is only read, never changed. The game takes 4 GB in {0}, where {1} are free.": "副本完整。仅读取，绝不更改。游戏将在 {0} 占用 4 GB，剩余 {1}。",
+ "That is too little: about 5 GB are needed. Free up some space or move the launcher's folder to another disk.": "空间不足：大约需要 5 GB。请腾出空间，或把启动器文件夹移到其他磁盘。",
  "Shaders of every level: takes longer and uses more disk. Worth it on a slow processor.": "所有关卡的着色器：耗时更长、占用更多磁盘。处理器较慢时值得。",
  "The shaders of almost everything you will see, in about two minutes. Recommended.": "涵盖几乎所有画面的着色器，约两分钟。推荐。",
  "Choose another": "选择其他",

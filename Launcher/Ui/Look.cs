@@ -12,7 +12,6 @@ public static class Look
 {
     public static readonly Color Night = Color.Parse("#14060a");
     public static readonly Color Panel = Color.Parse("#1f0b10");
-    public static readonly Color Wine = Color.Parse("#3a0d12");
     public static readonly Color Vermilion = Color.Parse("#ff5a38");
     public static readonly Color Apricot = Color.Parse("#ffc796");
     public static readonly Color Cream = Color.Parse("#fff0dc");

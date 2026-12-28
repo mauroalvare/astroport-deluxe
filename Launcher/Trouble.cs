@@ -97,7 +97,13 @@ internal static partial class Troubles
         return new(new("The game could not be prepared"), new($"Try again. {Report}"), Remedy.Repair, said);
     }
 
-    internal static long FreeSpace(Session s) { try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(s.Root))!).AvailableFreeSpace; } catch { return 0; } }
+#if DEBUGSHOTS
+    internal static long? Pretended = long.TryParse(Environment.GetEnvironmentVariable("ASTROPORT_FREE"), out var free) ? free : null;
+    internal static long FreeSpace(Session s) => Pretended ?? Free(s);
+#else
+    internal static long FreeSpace(Session s) => Free(s);
+#endif
+    private static long Free(Session s) { try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(s.Root))!).AvailableFreeSpace; } catch { return 0; } }
     private static bool Full(Session s) => FreeSpace(s) < 1L << 30;
 
     public static Trouble Shaders(ShaderPrep.Result result, bool full) => full

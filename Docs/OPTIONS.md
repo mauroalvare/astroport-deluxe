@@ -265,7 +265,7 @@ What it recommends depends on your PC, and it marks it.
 
 - **Repair**. Prepares the game again from your copy, in about a minute. The first thing to try if the game does not open. It keeps your progress, your settings and the shaders.
 - **Start from scratch**. Also deletes the shaders, which are prepared again. For when Repair was not enough. It keeps your progress and your settings.
-- **Save a report**. One file to attach when you ask for help. It gathers what the launcher and the game wrote the last time. It has no game files; it does include the paths of your folders.
+- **Save a report**. One file to attach when you ask for help. It gathers what the launcher and the game wrote the last time. It has no game files, and your user name is taken out of the paths.
 - **Remove the prepared game**. Your copy and your progress are not touched.
 
 ### Versions of Astroport Deluxe

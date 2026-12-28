@@ -101,7 +101,6 @@ namespace AstroHybrid.App.Models
             }
         }
 
-        public string GpuName => SelectedGpu?.Name ?? "Unknown GPU";
         public int RtxSeries => SelectedGpu?.RtxSeries ?? 0;
         public bool SupportsDlss => SelectedGpu?.SupportsDlss == true;
         public bool SupportsFrameGeneration => SelectedGpu?.SupportsFrameGeneration == true;
@@ -130,7 +129,6 @@ namespace AstroHybrid.App.Models
         public bool HasMotionSensors { get; set; } = false;
         public bool HasHaptics { get; set; } = false;
         public bool HasTriggerEffects { get; set; } = false;
-        public int BatteryLevel { get; set; } = -1;
         public bool IsConnected { get; set; } = true;
     }
 

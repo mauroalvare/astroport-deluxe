@@ -71,8 +71,6 @@ namespace AstroHybrid.App.Models
     // Tests/cheats compare the labels, values and keys in both files.
     public static class CheatCatalog
     {
-        public const string MenuKey = "F10";
-
         public static readonly CheatDefinition[] All =
         {
             new CheatDefinition(CheatId.JumpHeight, "cheatJumpHeight", "Jump Height",

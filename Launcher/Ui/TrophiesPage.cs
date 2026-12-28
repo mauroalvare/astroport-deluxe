@@ -28,14 +28,17 @@ public static class TrophiesPage
             if (loaded.Catalog is not { } catalog || loaded.Package is not { } package)
             {
                 Log.Write("trophies: " + loaded.Message);
-                Ask.Tell(new("The trophies could not be read"), new("The list comes in your copy of the game. Check that it is where it was. What you have earned is not lost."));
+                Unread();
                 return;
             }
             Shell.Current.Dive(Make(catalog, package));
         }
-        catch (Exception ex) { Log.Write("trophies: " + ex); }
+        catch (Exception ex) { Log.Write("trophies: " + ex); Unread(); }
         finally { _opening = false; }
     }
+
+    private static void Unread() => Ask.Tell(new("The trophies could not be read"),
+        new("The list comes in your copy of the game. Check that it is where it was. What you have earned is not lost."));
 
     private static ListPage Make(TrophyCatalog catalog, TrophyPackage package)
     {

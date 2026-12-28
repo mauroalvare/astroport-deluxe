@@ -737,6 +737,7 @@
  "This version stops by itself while playing. It should be updated to 01.019 before going on.": "このバージョンはプレイ中に停止します。先へ進む前に 01.019 への更新をおすすめします。",
  "Everything here was tested with 01.019. With this one, what does not fit is turned off by itself.": "すべて 01.019 で確認しています。このバージョンに合わないものは自動でオフになります。",
  "The copy is complete. It is only read, never changed. The game takes 4 GB in {0}, where {1} are free.": "コピーは完全です。読むだけで変更はしません。ゲームは {0} に 4 GB 使います（空き {1}）。",
+ "That is too little: about 5 GB are needed. Free up some space or move the launcher's folder to another disk.": "容量が足りません。約5 GB必要です。空きを増やすか、ランチャーのフォルダーを別のディスクに移してください。",
  "Shaders of every level: takes longer and uses more disk. Worth it on a slow processor.": "全レベルのシェーダー。時間とディスクは増えますが、遅いプロセッサーでは効果的です。",
  "The shaders of almost everything you will see, in about two minutes. Recommended.": "目にするもののほとんどのシェーダーを約 2 分で。おすすめです。",
  "Choose another": "別のものを選ぶ",

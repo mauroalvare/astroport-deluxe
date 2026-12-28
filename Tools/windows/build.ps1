@@ -88,7 +88,9 @@ function Get-Sources {
     New-Item -ItemType Directory -Force $sdks | Out-Null
     Get-Patched $kyty 'https://github.com/Jetsku/KytyPS5.git' '744705ee1df4b0acb1af382ff5c32ca4a20aa5f7' (Join-Path $root 'Source\kyty-hybrid')
     Get-Patched $anyps5 'https://github.com/boykopovar/AnyPS5.git' '319621ba2e578bd053b0baba2877fe70520e0737' (Join-Path $root 'Source\anyps5')
-    Get-Kit 'dlss' 'https://github.com/NVIDIA/DLSS.git' 'v310.9.16' @('include', 'lib/Windows_x86_64')
+    Get-Kit 'dlss' 'https://github.com/NVIDIA/DLSS.git' 'v310.9.16' @('include', 'lib/Windows_x86_64/x64')
+    # KytyPS5 looks for this one a folder above the place where NVIDIA keeps it.
+    Copy-Item -Force -LiteralPath (Join-Path $sdks 'dlss\lib\Windows_x86_64\x64\nvsdk_ngx_d.lib') (Join-Path $sdks 'dlss\lib\Windows_x86_64')
     Get-Kit 'streamline' 'https://github.com/NVIDIA-RTX/Streamline.git' 'v2.14.16' @('include')
     Get-Kit 'ffx' 'https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK.git' 'v2.4.0' @('Kits/FidelityFX/api/include', 'Kits/FidelityFX/upscalers/include', 'Kits/FidelityFX/framegeneration/include')
 }
