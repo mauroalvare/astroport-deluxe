@@ -15,6 +15,10 @@
     new IntersectionObserver(([e]) => { if (e.isIntersecting) { if (!asked) start(); } else film.pause(); }).observe(film);
   });
 
+  // Once the page moves, what passes under the bar must not show through its words.
+  const bar = document.querySelector('.top'), moved = () => bar.classList.toggle('down', scrollY > 24);
+  addEventListener('scroll', moved, { passive: true }); moved();
+
   // The language chosen by hand is remembered.
   for (const a of document.querySelectorAll('.tongues a')) a.addEventListener('click', () => { try { localStorage.setItem('language', a.lang); } catch {} });
   const tongues = document.querySelector('.tongues');
