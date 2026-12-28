@@ -69,7 +69,7 @@ internal static class SaveShelf
         try
         {
             var at = File.GetLastWriteTime(file);
-            if (_now is { } known && known.File == file && known.At == at && s.Settings.LauncherLanguage.Length >= 0) return known.Line;
+            if (_now is { } known && known.File == file && known.At == at) return known.Line;
             var line = Describe(Read(File.ReadAllBytes(file)));
             _now = (file, at, line);
             return line;

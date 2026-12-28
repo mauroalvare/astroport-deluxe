@@ -220,7 +220,7 @@ internal static partial class Troubles
         return words.GetString(head) + "\n" + words.GetString(tail);
     }
 
-    [GeneratedRegex(@"AstroBot[\w.-]*-(Fixed1080p|Fixed4K)[\w.-]*\.exe", RegexOptions.IgnoreCase)] private static partial Regex FixedResolution();
+    [GeneratedRegex(@"AstroBot[\w.-]*-Fixed(1080p|1368p|4K)[\w.-]*\.exe", RegexOptions.IgnoreCase)] private static partial Regex FixedResolution();
     [GeneratedRegex(@"likely hang\s+([^\r\n]+)")] private static partial Regex Hang();
     [GeneratedRegex(@"Not implemented\s*\(([^)\r\n]+)\)\s*in\s+([^\r\n]+)")] private static partial Regex NotMade();
     [GeneratedRegex(@"what\(\):\s+(\S[^\r\n]*?) not implemented")] private static partial Regex NoFunction();

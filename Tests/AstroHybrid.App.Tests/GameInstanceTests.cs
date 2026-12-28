@@ -215,8 +215,16 @@ namespace AstroHybrid.App.Tests
             using var archive = new ZipArchive(new MemoryStream(), ZipArchiveMode.Update);
             Records.Add(archive, log);
             using var reader = new StreamReader(Assert.Single(archive.Entries).Open());
-            Assert.Equal("frozen here", reader.ReadToEnd());
+            Assert.Equal("frozen here", reader.ReadToEnd().TrimEnd());
         }
+
+        [Theory]
+        [InlineData(@"copy C:\Users\Ana.B\Games\PPSA21567\eboot.bin", @"copy C:\Users\player\Games\PPSA21567\eboot.bin")]
+        [InlineData(@"""gameDumpPath"": ""c:\\users\\ana.b\\Downloads""", @"""gameDumpPath"": ""c:\\users\\player\\Downloads""")]
+        [InlineData("C:/Users/Ana.B", "C:/Users/player")]
+        [InlineData(@"C:\Users\Ana.Beatriz\Games and Ana.B", @"C:\Users\Ana.Beatriz\Games and Ana.B")]
+        [InlineData(@"D:\Games\Astroport", @"D:\Games\Astroport")]
+        public void TheReportDoesNotSayWhoThePlayerIs(string line, string expected) => Assert.Equal(expected, Records.Nameless(line, @"C:\Users\Ana.B"));
 
         private static LauncherService Launcher(string root) => new LauncherService(root)
         {

@@ -42,18 +42,29 @@ internal static class Records
     internal static void Add(ZipArchive zip, string path)
     {
         using var from = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var to = zip.CreateEntry(Path.GetFileName(path), CompressionLevel.Fastest).Open();
-        if (from.Length <= Whole) { from.CopyTo(to); return; }
-        Part(from, to, Side);
-        to.Write(System.Text.Encoding.UTF8.GetBytes($"\n--- {from.Length - 2 * Side} bytes left out here ---\n"));
+        using var to = new StreamWriter(zip.CreateEntry(Path.GetFileName(path), CompressionLevel.Fastest).Open());
+        if (from.Length <= Whole) { Lines(from, to, long.MaxValue); return; }
+        Lines(from, to, Side);
+        to.Write($"\n--- {from.Length - 2 * Side} bytes left out here ---\n");
         from.Position = from.Length - Side;
-        Part(from, to, Side);
+        Lines(from, to, Side);
     }
 
-    private static void Part(Stream from, Stream to, long count)
+    /// <summary>The report is attached in public: the paths stay and the name of the player in Windows does not.</summary>
+    private static void Lines(Stream from, TextWriter to, long count)
     {
-        var buffer = new byte[1 << 16];
-        while (count > 0 && from.Read(buffer, 0, (int)Math.Min(buffer.Length, count)) is > 0 and var read) { to.Write(buffer, 0, read); count -= read; }
+        using var reader = new StreamReader(from, System.Text.Encoding.UTF8, true, 1 << 16, true);
+        while (count > 0 && reader.ReadLine() is { } line) { to.Write(Nameless(line) + "\n"); count -= line.Length + 1; }
+    }
+
+    internal static string Nameless(string line) => Nameless(line, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+    /// <summary>The folder of the player may be written with \, with / or, inside a settings file, with \\.</summary>
+    internal static string Nameless(string line, string home)
+    {
+        var name = Path.GetFileName(home.TrimEnd('\\', '/'));
+        if (name.Length == 0 || !line.Contains(name, StringComparison.OrdinalIgnoreCase)) return line;
+        return System.Text.RegularExpressions.Regex.Replace(line, @"(?<=(users|home)[\\/]{1,2})" + System.Text.RegularExpressions.Regex.Escape(name) + @"(?![\w.-])", "player", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 
     private static readonly Dictionary<string, string> Known = new(StringComparer.OrdinalIgnoreCase)
@@ -66,7 +77,9 @@ internal static class Records
 
     public static async void Stutter()
     {
-        var found = await Task.Run(ExternalStutterAdvisor.DetectCurrent);
+        IReadOnlyList<ExternalStutterAdvisory> found = [];
+        try { found = await Task.Run(ExternalStutterAdvisor.DetectCurrent); }
+        catch (Exception ex) { Log.Write("causes of stutter: " + ex.Message); }
         string Names(ExternalStutterAdvisory a) => string.Join(", ", a.DetectedSources.Select(s => Known.GetValueOrDefault(s, s)).Distinct());
         var parts = found.Select(a => a.Category switch
         {

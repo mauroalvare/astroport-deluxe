@@ -90,7 +90,7 @@ public static partial class Options
             Id = "records", Room = Room.Install, Group = Fixing, Kind = Kind.Action,
             Name = new("Save a report"),
             Line = new("One file to attach when you ask for help."),
-            Detail = () => new("It gathers what the launcher and the game wrote the last time. It has no game files; it does include the paths of your folders."),
+            Detail = () => new("It gathers what the launcher and the game wrote the last time. It has no game files, and your user name is taken out of the paths."),
             Also = "logs support zip", Button = new("Save"), Do = s => Records.Save(s),
         },
         new()

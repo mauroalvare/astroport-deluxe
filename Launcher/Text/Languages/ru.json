@@ -484,7 +484,7 @@
  "The shaders are deleted and prepared again: about four minutes in all. Your progress and your settings stay.": "Шейдеры удаляются и готовятся заново: всего около четырёх минут. Прогресс и настройки остаются.",
  "Save a report": "Сохранить отчёт",
  "One file to attach when you ask for help.": "Один файл, который можно приложить к просьбе о помощи.",
- "It gathers what the launcher and the game wrote the last time. It has no game files; it does include the paths of your folders.": "Собирает то, что лаунчер и игра записали в последний раз. Файлов игры в нём нет, но есть пути к вашим папкам.",
+ "It gathers what the launcher and the game wrote the last time. It has no game files, and your user name is taken out of the paths.": "Собирает то, что лаунчер и игра записали в последний раз. Файлов игры в нём нет, а ваше имя пользователя убирается из путей.",
  "Save": "Сохранить",
  "Remove the prepared game": "Удалить подготовленную игру",
  "Your copy and your progress are not touched.": "Ваша копия и прогресс не затрагиваются.",

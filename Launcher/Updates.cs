@@ -160,6 +160,13 @@ public sealed class Updates
         Set(Step.Rest);
     }
 
+    /// <summary>A version the player chose by hand: put in place as soon as it is here.</summary>
+    internal async Task ReplaceAsync(UpdateInfo info)
+    {
+        await InstallAsync(info);
+        if (Waiting == info.Version) Restart();
+    }
+
     /// <summary>The game needs the disk and the connection more.</summary>
     internal void Pause() { if (_step == Step.Downloading) _pause?.Cancel(); }
 

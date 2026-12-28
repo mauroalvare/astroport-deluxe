@@ -164,7 +164,6 @@ public sealed class Shell : Window
 
     private Point? _lastAt;
 
-    /// <summary>The sky stops when nobody is looking: minimised, or with the game in front.</summary>
     /// <summary>While the game runs, or out of sight, the launcher takes nothing from the PC.</summary>
     private void Rest()
     {

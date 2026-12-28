@@ -18,7 +18,7 @@ GeForce RTX 5070 Ti at 3440 × 1440, with ray tracing, DLAA and no FPS limit; th
 - Made from scratch: one program for Windows and Linux, in ten languages, starting in the one of your PC.
 - Every option says what it does, what it costs and what is recommended for your PC.
 - It can be used with the mouse, the keyboard or a controller.
-- It tells what went wrong when the game closes, and prepares a report without personal data.
+- It tells what went wrong when the game closes, and prepares a report to attach when you ask for help.
 - It updates itself: it downloads the new version while you use it, checks it and puts it in place when you close it. Your progress, settings and
   shaders stay.
 - Repair, start from scratch, uninstall and go back to an earlier version, each saying first what it will touch.

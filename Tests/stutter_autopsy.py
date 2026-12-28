@@ -12,7 +12,7 @@ A stutter is a guest flip interval above both --ratio times the median of the fr
              first level start)
   other      none of the above
 
-Inputs (a run folder of .agent-workspace/perf/r2-shaders/bench.ps1, or any folder with the same files):
+Inputs (the folder of one measured run):
   frames.csv          KYTY_FRAME_TIMES_LOG: "t_us,interval_us" per guest flip (no header)
   trace/compiles.csv  KYTY_HANG_TRACE=1 (+ KYTY_HANG_TRACE_DIR): one row per program or pipeline compile
   trace/transfers.csv KYTY_HANG_TRACE=1: texture and buffer transfers

@@ -484,7 +484,7 @@
  "The shaders are deleted and prepared again: about four minutes in all. Your progress and your settings stay.": "着色器会被删除并重新准备：总共约四分钟。进度和设置会保留。",
  "Save a report": "保存报告",
  "One file to attach when you ask for help.": "寻求帮助时附上的一个文件。",
- "It gathers what the launcher and the game wrote the last time. It has no game files; it does include the paths of your folders.": "汇总启动器和游戏上次写下的内容。不含游戏文件，但包含你的文件夹路径。",
+ "It gathers what the launcher and the game wrote the last time. It has no game files, and your user name is taken out of the paths.": "汇总启动器和游戏上次写下的内容。不含游戏文件，路径中的用户名也会被去掉。",
  "Save": "保存",
  "Remove the prepared game": "移除准备好的游戏",
  "Your copy and your progress are not touched.": "不会动你的副本和进度。",

@@ -13,14 +13,17 @@ internal static class Program
     {
         if (Headless.Run(args) is { } code) return code;
         Headless.Watch();
-        // A version that came down the last time and could not be put in place at closing.
         var root = FindRoot();
-        if (Updates.Finish(root, false)) { Updates.Reopen(args); return 0; }
+        if (!Alone.Take(root)) return 0;
+        // A version that came down the last time and could not be put in place at closing.
+        if (Updates.Finish(root, false)) { Alone.Leave(); Updates.Reopen(args); return 0; }
         // Reading the PC starts before anything is drawn and runs beside the window's own start.
         _ = new Session(root);
         var end = Build().StartWithClassicDesktopLifetime(args);
         Session.Current.Settle();
-        if (Updates.Finish(root, true)) Updates.Reopen(args);
+        var again = Updates.Finish(root, true);
+        Alone.Leave();
+        if (again) Updates.Reopen(args);
         return end;
     }
 

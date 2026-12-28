@@ -484,7 +484,7 @@
  "The shaders are deleted and prepared again: about four minutes in all. Your progress and your settings stay.": "シェーダーを削除して準備し直します。全部で約 4 分です。進行状況と設定は残ります。",
  "Save a report": "レポートを保存",
  "One file to attach when you ask for help.": "助けを求めるときに添付するファイルです。",
- "It gathers what the launcher and the game wrote the last time. It has no game files; it does include the paths of your folders.": "前回ランチャーとゲームが残した記録をまとめます。ゲームのファイルは含みませんが、フォルダーのパスは含まれます。",
+ "It gathers what the launcher and the game wrote the last time. It has no game files, and your user name is taken out of the paths.": "前回ランチャーとゲームが残した記録をまとめます。ゲームのファイルは含まず、パスからユーザー名も取り除きます。",
  "Save": "保存",
  "Remove the prepared game": "準備済みのゲームを削除",
  "Your copy and your progress are not touched.": "コピーと進行状況には触れません。",

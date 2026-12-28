@@ -24,7 +24,7 @@ public static class VersionsPage
                 Closed = s => info.Version == Desktop.Version ? new("It is the one in use.") : s.Journey.Busy ? new("Close the game first.") : default,
                 Do = s => Ask.Open(new($"Install {info.Version}?"),
                     new("The launcher restarts with that version. Your progress stays, but an earlier version may not know all your settings. Keep a copy of the save first, in Game."),
-                    new("Install"), () => { Shell.Current.Rise(); _ = s.Updates.InstallAsync(info); }),
+                    new("Install"), () => { Shell.Current.Rise(); _ = s.Updates.ReplaceAsync(info); }),
             });
             Shell.Current.Dive(new OptionsPage(new Say("Earlier versions"), options, inside: true));
         }

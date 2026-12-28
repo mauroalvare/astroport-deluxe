@@ -484,7 +484,7 @@
  "The shaders are deleted and prepared again: about four minutes in all. Your progress and your settings stay.": "Se borran los shaders y se preparan otra vez: unos cuatro minutos en total. El avance y los ajustes quedan.",
  "Save a report": "Guardar un informe",
  "One file to attach when you ask for help.": "Un solo archivo para adjuntar al pedir ayuda.",
- "It gathers what the launcher and the game wrote the last time. It has no game files; it does include the paths of your folders.": "Junta lo que el launcher y el juego anotaron la última vez. No lleva archivos del juego; sí incluye las rutas de las carpetas.",
+ "It gathers what the launcher and the game wrote the last time. It has no game files, and your user name is taken out of the paths.": "Junta lo que el launcher y el juego anotaron la última vez. No lleva archivos del juego, y el nombre de usuario se quita de las rutas.",
  "Save": "Guardar",
  "Remove the prepared game": "Quitar el juego preparado",
  "Your copy and your progress are not touched.": "La copia y el avance no se tocan.",
