@@ -15,6 +15,18 @@ namespace Astroport.Ui;
 /// </summary>
 internal static class Probe
 {
+    /// <summary>ASTROPORT_FEED: a server of this PC that answers in the place of GitHub.</summary>
+    internal static HttpClient? Feed() => Environment.GetEnvironmentVariable("ASTROPORT_FEED") is { Length: > 0 } local ? new HttpClient(new Elsewhere(new Uri(local)) { InnerHandler = new HttpClientHandler() }) : null;
+
+    private sealed class Elsewhere(Uri local) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            request.RequestUri = new Uri(local, "/" + request.RequestUri!.Host + request.RequestUri.PathAndQuery);
+            return base.SendAsync(request, token);
+        }
+    }
+
     public static void Attach(Window window)
     {
         if (Environment.GetEnvironmentVariable("ASTROPORT_SCRIPT") is not { Length: > 0 } script) return;

@@ -114,10 +114,14 @@ public static partial class Options
         },
         new()
         {
-            Id = "update-auto", Room = Room.Install, Group = Versions,
-            Name = new("Look for new versions"),
-            Line = new("When the launcher opens. It never installs without asking."),
-            Shown = s => !s.Updates.Managed, Read = s => s.AutoCheckUpdates ? 1 : 0, Write = (s, v) => s.AutoCheckUpdates = v > 0,
+            Id = "update-auto", Room = Room.Install, Group = Versions, Kind = Kind.Segments,
+            Name = new("New versions"),
+            Line = new("They are looked for when the launcher opens."),
+            Detail = () => new("Installed by themselves, they come down while you do something else and are put in place when the launcher closes. They never interrupt the game, and your progress, your settings and the shaders stay."),
+            Also = "automatic update auto",
+            Choices = _ => [new(new Say("Do not look")), new(new Say("Tell me")), new(new Say("Install"))],
+            Shown = s => !s.Updates.Managed, Read = s => !s.AutoCheckUpdates ? 0 : s.AutoInstallUpdates ? 2 : 1,
+            Write = (s, v) => { s.AutoCheckUpdates = v > 0; if (v > 0) s.AutoInstallUpdates = v > 1; },
         },
         new()
         {

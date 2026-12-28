@@ -166,6 +166,7 @@ public sealed partial class Journey
         try
         {
             _s.Save();
+            await _s.CheckedAsync();
             if (_s.Game.IsGameRunning()) throw new InvalidOperationException("Astro Bot is currently running.");
             var features = await Task.Run(() => work(new InlineProgress<(int Percent, string Message)>(p => { if (p.Percent >= 35 && percent < 35) since.Restart(); percent = p.Percent; })));
             record(features);
@@ -188,6 +189,7 @@ public sealed partial class Journey
         Progress = 1;
         Enter(Stage.Working, new("Removing the prepared game"), new("Your copy and your progress stay."));
         Watch(() => (Math.Max(0, Progress - 0.02), null, Line));
+        await _s.CheckedAsync();
         try { await Task.WhenAll(Task.Run(() => _s.Installer.UninstallAsync()), Task.Delay(900)); }
         catch (Exception ex) { Log.Write("remove: " + ex); Fail(Troubles.Setup(ex, _s)); return; }
         await DoneAsync();
@@ -202,10 +204,12 @@ public sealed partial class Journey
 
     private async Task PassesAsync(double from, bool asked)
     {
+        Watch(() => (Progress, null, Line)); // the words of the task before end here
         Enter(Stage.Working, new("Preparing the shaders"), new("Seeing what is missing"));
         try
         {
             _s.Save();
+            await _s.CheckedAsync();
             if (_s.Game.IsGameRunning()) { Fail(new(new("The game is still open"), new("Close it and try again."), Remedy.EndGame)); return; }
             var variables = await _s.Game.PreparationVariablesAsync(_s.Settings, _s.Pc);
             if (!ShaderPrep.CanPrepare(_s.RunHybrid, variables)) { await DoneAsync(); return; }
@@ -267,13 +271,6 @@ public sealed partial class Journey
     {
         if (Busy) return;
         if (!_s.Install.IsInstalled) { Choose(); return; }
-        if (_s.Updates.Pending)
-        {
-            Ask.Open(new("The new version is waiting"), new("The launcher has to restart to finish updating before you play."),
-                new("Restart"), _s.Updates.Restart);
-            return;
-        }
-        if (_s.Updates.Changing) { Ask.Tell(new("Not yet"), new("The new version is being put in place. It takes a moment.")); return; }
         if (Troubles.BeforePlay(_s) is { } trouble) { Fail(trouble); return; }
         if (!sure && Troubles.Card(_s.Pc) is { } card)
         {
@@ -281,6 +278,7 @@ public sealed partial class Journey
             return;
         }
         _ending = false;
+        _s.Updates.Pause();
         _s.Save();
         Progress = 0;
         Enter(Stage.Opening, new("Opening the game"));
@@ -289,6 +287,7 @@ public sealed partial class Journey
         _s.Game.Started = () => Dispatcher.UIThread.Post(() => { if (Stage == Stage.Opening) DispatcherTimer.RunOnce(() => { if (Stage == Stage.Opening) Enter(Stage.Playing, new("The game is open")); }, TimeSpan.FromSeconds(2.5)); });
         try
         {
+            await _s.CheckedAsync();
             var code = await Task.Run(() => _s.Game.LaunchGameAsync(_s.Settings, _s.Pc));
             if (code != 0 && !_ending) Fail(Troubles.Exit(_s, code, _s.Game.LastLaunchStartedUtc ?? started));
             else Rest();
@@ -298,6 +297,7 @@ public sealed partial class Journey
             if (_ending) Rest(); else Fail(Troubles.Start(ex, _s));
         }
         await _s.LoadAsync();
+        if (!Busy) await _s.Updates.ResumeAsync();
     }
 
     private async Task<bool> BeforePlayAsync(LauncherService game, Dictionary<string, string> variables, ShaderPrep.Mode mode)

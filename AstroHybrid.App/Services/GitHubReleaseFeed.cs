@@ -79,10 +79,7 @@ namespace AstroHybrid.App.Services
                 var path = WebUtility.HtmlDecode(match.Groups[1].Value);
                 if (!path.StartsWith(prefix, StringComparison.Ordinal)) continue;
                 var name = Uri.UnescapeDataString(path.Substring(prefix.Length));
-                if (!Regex.IsMatch(name, @"^[A-Za-z0-9_.-]+$") || name.IndexOf("astrohybrid", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                var lower = name.ToLowerInvariant();
-                if (linux ? lower.Contains("linux") && (lower.EndsWith(".tar.gz") || lower.EndsWith(".zip"))
-                          : !lower.Contains("linux") && lower.EndsWith(".zip")) { assetPath = path; break; }
+                if (Regex.IsMatch(name, @"^[A-Za-z0-9_.-]+$") && Fits(name, linux)) { assetPath = path; break; }
             }
             if (assetPath == null) throw new InvalidOperationException("Stable release has no package for this platform");
             var url = "https://github.com" + assetPath;
@@ -113,7 +110,15 @@ namespace AstroHybrid.App.Services
             }).ToJsonString();
         }
 
-        internal static string Digest(string value)
+        /// <summary>Whether a file of a release is this system's package: Astroport-Deluxe-1.0.0-Windows-x64.zip, or -Linux-x64.tar.gz.</summary>
+        internal static bool Fits(string name, bool linux)
+        {
+            var lower = name.ToLowerInvariant();
+            if (!lower.Contains("astroport") && !lower.Contains("astrohybrid")) return false;
+            return linux ? lower.Contains("linux") && (lower.EndsWith(".tar.gz") || lower.EndsWith(".zip")) : !lower.Contains("linux") && lower.EndsWith(".zip");
+        }
+
+        internal static string Digest(string? value)
         {
             return value != null && Regex.IsMatch(value, @"^sha256:[a-fA-F0-9]{64}$") ? value.Substring(7).ToLowerInvariant() : "";
         }

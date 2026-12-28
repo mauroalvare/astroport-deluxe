@@ -1,4 +1,4 @@
-using System.Net;
+using System.Diagnostics;
 using AstroHybrid.App.Models;
 using AstroHybrid.App.Services;
 using Astroport.Text;
@@ -7,84 +7,105 @@ using Avalonia.Threading;
 
 namespace Astroport;
 
-/// <summary>New and earlier versions of Astroport Deluxe, told in one line and changed with one button.</summary>
+/// <summary>
+/// New versions of Astroport Deluxe. A new one is found when the launcher opens, comes down while the player does something
+/// else, and is put in place when the launcher closes. The game never waits for it: playing pauses the download.
+/// </summary>
 public sealed class Updates
 {
+    private enum Step { Rest, Looking, Downloading, Unpacking }
+
     private readonly Session _s;
     private readonly UpdateService _service;
-    private UpdateState _state = new();
-    private bool _asked, _quiet = true, _none;
+    private CancellationTokenSource? _pause;
+    private UpdateInfo? _paused;
+    private Step _step;
+    private double _part;
+    private bool _asked, _none;
+    private DateTime _looked;
     private Say _problem;
 
     internal Updates(Session session)
     {
         _s = session;
-        _service = new UpdateService(session.Root, session.Store);
-        _service.StateChanged += state => Dispatcher.UIThread.Post(() => { _state = state; _s.Raise(); });
+#if DEBUGSHOTS
+        _service = new UpdateService(session.Root, Ui.Probe.Feed());
+#else
+        _service = new UpdateService(session.Root);
+#endif
+        Waiting = UpdateService.Ready(session.Root);
     }
 
     public bool Managed => UpdateService.IsManagedByRecompLauncher();
-    public bool Pending => _service.HasPendingUpdate;
-    public UpdateInfo? New => _state.LatestUpdate;
-    private bool Moving => _state.IsChecking || _state.IsDownloading || _state.IsInstalling;
-    /// <summary>The files of the game are about to change: it is not the moment to open it.</summary>
-    public bool Changing => Pending || Blocks(_state);
-    internal static bool Blocks(UpdateState state) => state.IsDownloading || state.IsInstalling || state.IsReadyToRestart;
+    /// <summary>A version that can be downloaded.</summary>
+    public UpdateInfo? New { get; private set; }
+    /// <summary>The version already here, which is put in place when the launcher closes.</summary>
+    public string? Waiting { get; private set; }
+    /// <summary>True the first time a new version opens.</summary>
+    public bool Fresh { get; private set; }
 
     /// <summary>Said on Home, and only when there is something to do.</summary>
-    public Say Notice => Pending ? new("Restart to finish updating")
-        : _state.IsDownloading || _state.IsInstalling ? Line
-        : New is { } info ? new($"Version {info.Version} is available") : default;
+    public Say Notice => Waiting is not null ? new("Restart to finish updating")
+        : _step == Step.Rest && New is { } info ? new($"Version {info.Version} is available") : default;
 
-    public Say Line
+    public Say Line => _step switch
     {
-        get
-        {
-            if (Pending) return new("Ready. The launcher restarts to finish.");
-            if (_state.IsDownloading) return new($"Downloading: {_state.DownloadPercent:0} %");
-            if (_state.IsInstalling) return new("Unpacking…");
-            if (_state.IsChecking) return new("Looking…");
-            if (!_problem.Empty) return _problem;
-            if (New is { } info) return new($"Version {info.Version} is available, {Say.Size(info.FileSize)}.");
-            if (_none) return new($"You have {Desktop.Version}. Nothing else has been published yet.");
-            return _asked ? new($"You have {Desktop.Version}, the latest.") : default;
-        }
-    }
+        Step.Looking => new("Looking…"),
+        Step.Downloading => new($"Downloading: {_part * 100:0} %"),
+        Step.Unpacking => new("Unpacking…"),
+        _ when !_problem.Empty => _problem,
+        _ when Waiting is { } version => s_failed ? new($"Version {version} is ready, but another program is using its files. It is tried again when the launcher closes.")
+            : new($"Version {version} is ready. It is put in place when the launcher closes."),
+        _ when New is { } info => new($"Version {info.Version} is available, {Say.Size(info.FileSize)}."),
+        _ when _none => new($"You have {Desktop.Version}. Nothing else has been published yet."),
+        _ => _asked ? new($"You have {Desktop.Version}, the latest.") : default,
+    };
 
-    public Say Word => Pending ? new("Restart") : Moving ? new("Wait") : New is not null ? new("Update") : new("Look");
+    public Say Word => _step != Step.Rest ? new("Wait") : Waiting is not null ? new("Restart") : New is not null ? new("Update") : new("Look");
 
     public void Act()
     {
-        if (Pending) { Restart(); return; }
-        if (Moving) return;
-        if (New is { } info) Offer(info); else _ = LookAsync(false);
+        if (_step != Step.Rest) return;
+        if (Waiting is not null) Restart(); else if (New is { } info) Offer(info); else _ = LookAsync(false);
     }
 
+    private void Set(Step step) { _step = step; _s.Raise(); }
+
+    // ---------- Finding ----------
+
+    /// <summary>Quiet is the launcher's own look, which says nothing when it fails and is not repeated for some hours.</summary>
     public async Task LookAsync(bool quiet)
     {
-        if (Managed || Moving || quiet && !_s.Settings.AutoCheckUpdates) return;
-        _quiet = quiet;
+        if (Managed || _step != Step.Rest) return;
+        if (quiet && (!_s.Settings.AutoCheckUpdates || DateTime.UtcNow - _looked < TimeSpan.FromHours(3))) return;
         _problem = default;
-        var state = await _service.CheckForUpdatesAsync(!quiet);
-        _asked = true;
-        _none = false;
-        if (state.ErrorMessage is { } error)
+        Set(Step.Looking);
+        try
         {
-            // Before the first release is public, GitHub answers that the page does not exist: that is not an error.
-            _none = error.Contains("404") || error.Contains("no package for this platform");
-            if (!_none && !_quiet) _problem = new("GitHub did not answer. Check the connection and try again.");
-            Log.Write("update check: " + error);
+            var skipped = _s.Settings.IgnoredUpdateVersion;
+            var (found, published) = await Task.Run(() => _service.LookAsync(Desktop.Version));
+            if (found is not null && (quiet && !Above(found, skipped) || !Above(found, Waiting))) found = null;
+            New = found;
+            _none = !published;
+            _asked = true;
+            _looked = DateTime.UtcNow;
+            Set(Step.Rest);
+            if (found is not null && _s.Settings.AutoCheckUpdates && _s.Settings.AutoInstallUpdates && Above(found, skipped) && !_s.Playing) await InstallAsync(found);
         }
-        _s.Raise();
+        catch (Exception ex)
+        {
+            Log.Write("update check: " + ex.Message);
+            if (!quiet) _problem = new("GitHub did not answer. Check the connection and try again.");
+            Set(Step.Rest);
+        }
     }
 
-    private Say InTheWay() => _s.Journey.Busy || _s.Game.IsGameRunning() ? new("Close the game first.") : default;
+    private static bool Above(UpdateInfo info, string? version) => version is not { Length: > 0 } || info.IsNewerThan(version);
 
-    public void Offer(UpdateInfo info)
-    {
-        if (InTheWay() is { Empty: false } busy) { Ask.Tell(new("Not yet"), busy); return; }
+    public Task<List<UpdateInfo>> HistoryAsync() => Task.Run(_service.HistoryAsync);
+
+    private void Offer(UpdateInfo info) =>
         Ask.Show(new($"Version {info.Version}"), Notes(info), [(new Say("Update"), () => _ = InstallAsync(info)), (new Say("Later"), default(Action)), (new Say("Skip this one"), () => Skip(info))]);
-    }
 
     /// <summary>The first lines of what the release says, without its marks.</summary>
     internal static Say Notes(UpdateInfo info)
@@ -97,38 +118,89 @@ public sealed class Updates
 
     private void Skip(UpdateInfo info)
     {
-        _service.IgnoreVersion(info.Version);
-        _state = new UpdateState { CurrentVersion = _state.CurrentVersion, IgnoredUpdate = info, IgnoredVersion = info.Version };
-        _s.Raise();
+        New = null;
+        _s.Change(s => s.IgnoredUpdateVersion = info.Version);
     }
+
+    // ---------- Downloading ----------
 
     public async Task InstallAsync(UpdateInfo info)
     {
-        if (Moving) return;
+        if (_step != Step.Rest) return;
         _problem = default;
-        _s.Save();
-        var done = await _service.DownloadUpdateAsync(info) && await _service.InstallUpdateAsync(info);
-        if (!done)
+        // The package, its files and the ones they replace, which stay until the next start.
+        var room = info.FileSize * 5;
+        if (Troubles.FreeSpace(_s) < room)
         {
-            var full = Troubles.FreeSpace(_s) < 2L << 30;
-            _problem = full ? new("There is no space for the download. Free up 2 GB and try again.")
-                : new("The download was cut short. Try again.");
-            _state = new UpdateState { CurrentVersion = _state.CurrentVersion, LatestUpdate = info, UpdateAvailable = true };
+            _problem = new($"There is no space for version {info.Version}. Free up {Say.Size(room)} and try again.");
+            _s.Raise();
+            return;
         }
-        _s.Raise();
-    }
-
-    public async void Restart()
-    {
-        if (InTheWay() is { Empty: false } busy) { Ask.Tell(new("Not yet"), busy); return; }
-        _s.Save();
-        try { await _service.RestartToApplyUpdateAsync(); }
+        _pause = new CancellationTokenSource();
+        _paused = null;
+        _part = 0;
+        Set(Step.Downloading);
+        try
+        {
+            var stop = _pause.Token;
+            await Task.Run(() => _service.PrepareAsync(info, part => Dispatcher.UIThread.Post(() => { if (_step == Step.Rest) return; _part = part; Set(part >= 1 ? Step.Unpacking : Step.Downloading); }), stop));
+            Waiting = info.Version;
+            New = null;
+            // Who goes back to an earlier version does not want the later one again by itself.
+            if (!info.IsNewerThan(Desktop.Version)) _s.Change(s => s.IgnoredUpdateVersion = Desktop.Version);
+            Log.Write($"version {info.Version} downloaded");
+        }
+        catch (OperationCanceledException) when (_pause.IsCancellationRequested) { New = _paused = info; }
         catch (Exception ex)
         {
-            Log.Write("update restart: " + ex);
-            Ask.Tell(new("The update could not be finished"), new("Download it again from Installation."));
+            Log.Write("update download: " + ex);
+            New = info;
+            _problem = new("The download was cut short. Next time it goes on from there.");
         }
+        Set(Step.Rest);
     }
 
-    public Task<List<UpdateInfo>> HistoryAsync() => Task.Run(_service.GetReleaseHistoryAsync);
+    /// <summary>The game needs the disk and the connection more.</summary>
+    internal void Pause() { if (_step == Step.Downloading) _pause?.Cancel(); }
+
+    internal Task ResumeAsync() => _paused is { } info ? InstallAsync(info) : LookAsync(true);
+
+    // ---------- Putting it in place ----------
+
+    private static bool s_failed, s_again;
+
+    private void Restart()
+    {
+        if (_s.Journey.Busy || _s.Game.IsGameRunning()) { Ask.Tell(new("Not yet"), new("Close the game first.")); return; }
+        s_again = true;
+        Shell.Current.Close();
+    }
+
+    /// <summary>
+    /// Puts the waiting version in place, before the window opens or after it closes. True when the launcher has to be opened
+    /// again: the new version is there, or the player pressed Restart.
+    /// </summary>
+    internal static bool Finish(string root, bool closing)
+    {
+        var again = s_again;
+        if (UpdateService.IsManagedByRecompLauncher() || UpdateService.Ready(root) is not { } version) return again;
+        // Everything was moved and only this note was left.
+        if (version == Desktop.Version) { UpdateService.Forget(root); return again; }
+        if (new LauncherService(root).IsGameRunning()) return again;
+        _ = AppPath.Executable; // read now: later the file has another place
+        var done = UpdateService.Apply(root, Desktop.Version, Log.Write);
+        s_failed = !done;
+        return closing ? again : done;
+    }
+
+    internal static void Reopen(string[] args) =>
+        Process.Start(new ProcessStartInfo(AppPath.Executable, args) { UseShellExecute = false, WorkingDirectory = AppPath.Directory })?.Dispose();
+
+    /// <summary>The first start of a new version says so and deletes what the one before left. Then the next one is looked for.</summary>
+    internal async Task StartAsync()
+    {
+        Fresh = await Task.Run(() => UpdateService.Sweep(_s.Root)) is { } came && came != Desktop.Version;
+        if (Fresh) _s.Raise();
+        await LookAsync(true);
+    }
 }

@@ -16,10 +16,10 @@ namespace AstroHybrid.App.Tests
         public async Task RateLimitUsesStablePlatformPackageAndItsChecksum(int status,bool linux)
         {
             using var client=new HttpClient(new FeedHandler(status,linux));
-            var json=await GitHubReleaseFeed.FetchAsync(client,"imnotsharingmyname/pcportastrobot",linux);
+            var json=await GitHubReleaseFeed.FetchAsync(client,"mauroalvare/astroport-deluxe",linux);
             using var doc=JsonDocument.Parse(json);
             var asset=doc.RootElement[0].GetProperty("assets")[0];
-            Assert.Equal(linux?"AstroHybrid-9.9.9-Linux-x64.tar.gz":"AstroHybrid-9.9.9-Windows-x64.zip",asset.GetProperty("name").GetString());
+            Assert.Equal(linux?"Astroport-Deluxe-9.9.9-Linux-x64.tar.gz":"Astroport-Deluxe-9.9.9-Windows-x64.zip",asset.GetProperty("name").GetString());
             Assert.Equal(1234,asset.GetProperty("size").GetInt64());
             Assert.Equal(new string('a',64),GitHubReleaseFeed.Digest(asset.GetProperty("digest").GetString()));
         }
@@ -27,14 +27,14 @@ namespace AstroHybrid.App.Tests
         public async Task NormalApiResponseDoesNotFetchPublicPages()
         {
             using var client=new HttpClient(new FeedHandler(200,false));
-            Assert.Equal("[]",await GitHubReleaseFeed.FetchAsync(client,"imnotsharingmyname/pcportastrobot",false));
+            Assert.Equal("[]",await GitHubReleaseFeed.FetchAsync(client,"mauroalvare/astroport-deluxe",false));
         }
         [Fact]
         public async Task HistoryIncludesOlderAndPrereleaseBuildsAcrossPagesAndExcludesDrafts()
         {
             var handler = new HistoryHandler();
             using var client = new HttpClient(handler);
-            using var document = JsonDocument.Parse(await GitHubReleaseFeed.HistoryAsync(client,"imnotsharingmyname/pcportastrobot"));
+            using var document = JsonDocument.Parse(await GitHubReleaseFeed.HistoryAsync(client,"mauroalvare/astroport-deluxe"));
             Assert.Equal(2,handler.Requests);
             Assert.Equal(100,document.RootElement.GetArrayLength());
             Assert.True(document.RootElement[0].GetProperty("prerelease").GetBoolean());
@@ -44,7 +44,7 @@ namespace AstroHybrid.App.Tests
         public async Task HistoryReportsRateLimitWithoutPretendingLatestIsTheWholeHistory()
         {
             using var client = new HttpClient(new FeedHandler(403,false));
-            await Assert.ThrowsAsync<HttpRequestException>(()=>GitHubReleaseFeed.HistoryAsync(client,"imnotsharingmyname/pcportastrobot"));
+            await Assert.ThrowsAsync<HttpRequestException>(()=>GitHubReleaseFeed.HistoryAsync(client,"mauroalvare/astroport-deluxe"));
         }
         private sealed class HistoryHandler : HttpMessageHandler
         {
@@ -64,7 +64,7 @@ namespace AstroHybrid.App.Tests
         public async Task InvalidFallbackCannotProduceAnInstallableUpdate(string failure)
         {
             using var client=new HttpClient(new FeedHandler(403,false,failure));
-            await Assert.ThrowsAsync<InvalidOperationException>(()=>GitHubReleaseFeed.FetchAsync(client,"imnotsharingmyname/pcportastrobot",false));
+            await Assert.ThrowsAsync<InvalidOperationException>(()=>GitHubReleaseFeed.FetchAsync(client,"mauroalvare/astroport-deluxe",false));
         }
         private sealed class FeedHandler:HttpMessageHandler
         {
@@ -75,12 +75,12 @@ namespace AstroHybrid.App.Tests
                 var uri=request.RequestUri;
                 var response=new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("")};
                 if(uri.Host=="api.github.com") {response.StatusCode=(HttpStatusCode)status;response.Content=new StringContent("[]");}
-                else if(uri.AbsolutePath.EndsWith("/latest")) response.RequestMessage=new HttpRequestMessage(HttpMethod.Get,failure=="redirect"?"https://example.invalid/releases/tag/v9.9.9":"https://github.com/imnotsharingmyname/pcportastrobot/releases/tag/v9.9.9");
+                else if(uri.AbsolutePath.EndsWith("/latest")) response.RequestMessage=new HttpRequestMessage(HttpMethod.Get,failure=="redirect"?"https://example.invalid/releases/tag/v9.9.9":"https://github.com/mauroalvare/astroport-deluxe/releases/tag/v9.9.9");
                 else if(uri.AbsolutePath.Contains("/expanded_assets/")) response.Content=new StringContent(
-                    "<a href=\"/"+(failure=="foreign-asset"?"foreign/repo":"imnotsharingmyname/pcportastrobot")+"/releases/download/v9.9.9/AstroHybrid-9.9.9-Windows-x64.zip\">Windows</a>"+
-                    "<a href=\"/imnotsharingmyname/pcportastrobot/releases/download/v9.9.9/AstroHybrid-9.9.9-Linux-x64.tar.gz\">Linux</a>");
+                    "<a href=\"/"+(failure=="foreign-asset"?"foreign/repo":"mauroalvare/astroport-deluxe")+"/releases/download/v9.9.9/Astroport-Deluxe-9.9.9-Windows-x64.zip\">Windows</a>"+
+                    "<a href=\"/mauroalvare/astroport-deluxe/releases/download/v9.9.9/Astroport-Deluxe-9.9.9-Linux-x64.tar.gz\">Linux</a>");
                 else if(request.Method==HttpMethod.Head) response.Content.Headers.ContentLength=failure=="size"?0:1234;
-                else if(uri.AbsolutePath.EndsWith(".sha256")) response.Content=new StringContent(new string('a',64)+"  "+(failure=="checksum"?"wrong.zip":linux?"AstroHybrid-9.9.9-Linux-x64.tar.gz":"AstroHybrid-9.9.9-Windows-x64.zip"));
+                else if(uri.AbsolutePath.EndsWith(".sha256")) response.Content=new StringContent(new string('a',64)+"  "+(failure=="checksum"?"wrong.zip":linux?"Astroport-Deluxe-9.9.9-Linux-x64.tar.gz":"Astroport-Deluxe-9.9.9-Windows-x64.zip"));
                 else throw new InvalidOperationException("Unexpected request "+uri);
                 return Task.FromResult(response);
             }

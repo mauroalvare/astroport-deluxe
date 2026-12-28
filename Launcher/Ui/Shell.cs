@@ -98,8 +98,8 @@ public sealed class Shell : Window
         {
             _opened = true;
             Go(Room.Home);
-            await Session.Current.LoadAsync();
-            await Task.WhenAll(Session.Current.FindPadsAsync(), Session.Current.Updates.LookAsync(true));
+            var s = Session.Current;
+            await Task.WhenAll(s.LoadAsync(), s.FindPadsAsync(), s.Updates.StartAsync());
         };
         Closing += Leaving;
     }

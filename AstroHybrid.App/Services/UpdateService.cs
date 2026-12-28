@@ -1,641 +1,330 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using AstroHybrid.App.Models;
 
 namespace AstroHybrid.App.Services
 {
-    public class UpdateService
+    /// <summary>
+    /// New versions of Astroport Deluxe: found on GitHub, downloaded, checked and put in place.
+    /// Nothing of the installation changes until Apply, which only moves files inside the same disk: it takes an
+    /// instant, it works while this launcher runs, and if it is cut short the next start goes on from there.
+    /// </summary>
+    public sealed partial class UpdateService
     {
-        // Astroport Deluxe's own releases: the original project's would replace this build with theirs.
+        // Our own releases: the original project's would replace this build with theirs.
         internal const string Repository = "mauroalvare/astroport-deluxe";
-        private const string UserAgent = "Astroport-Deluxe";
-        private const long MaxUpdatePackageBytes = 2L * 1024 * 1024 * 1024;
+        /// <summary>In every package: its version in the first line, then its files, one per line.</summary>
+        internal const string ListName = "package.txt";
+        private const long MaxPackage = 2L << 30;
 
-        private readonly string _rootDirectory;
-        private readonly SettingsManager _settingsManager;
-        private readonly HttpClient _httpClient;
-        private readonly string _tempDirectory;
-        private readonly string _backupDirectory;
+        private readonly string _root;
+        private readonly HttpClient _http;
 
-        public event Action<UpdateState>? StateChanged;
-        public event Action<double, string>? DownloadProgressChanged;
-        public event Action<string>? StatusChanged;
-
-        public UpdateService(string rootDirectory, SettingsManager settingsManager)
-            : this(rootDirectory, settingsManager, new HttpClient())
+        public UpdateService(string root, HttpClient? http = null)
         {
+            _root = root;
+            _http = http ?? new HttpClient();
+            // Every request has its own limit: one for all would cut the download on a slow connection.
+            _http.Timeout = Timeout.InfiniteTimeSpan;
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("Astroport-Deluxe");
         }
 
         internal static bool IsManagedByRecompLauncher() =>
             string.Equals(Environment.GetEnvironmentVariable("RECOMPLAUNCHER"), "1", StringComparison.Ordinal);
 
-        internal UpdateService(string rootDirectory, SettingsManager settingsManager, HttpClient httpClient)
+        internal static string LauncherName => OperatingSystem.IsWindows() ? "AstroHybrid.exe" : "AstroHybrid";
+
+        private static string Folder(string root) => Path.Combine(root, "Build", "launcher", "update");
+        private static string ReadyFolder(string root) => Path.Combine(Folder(root), "ready");
+        private static string ReadyFile(string root) => Path.Combine(Folder(root), "ready.txt");
+        private static string DoneFile(string root) => Path.Combine(Folder(root), "done.txt");
+
+        // ---------- Finding ----------
+
+        /// <summary>
+        /// The newest version above <paramref name="current"/>, or null. A pre-release is offered only to who already
+        /// uses one. Published is false while the project has not released anything for this system.
+        /// </summary>
+        public async Task<(UpdateInfo? New, bool Published)> LookAsync(string current, CancellationToken token = default)
         {
-            _rootDirectory = rootDirectory;
-            _settingsManager = settingsManager;
-            _tempDirectory = Path.Combine(rootDirectory, "Build", "launcher", "temp");
-            _backupDirectory = Path.Combine(rootDirectory, "Build", "launcher", "backup");
-
-            Directory.CreateDirectory(_tempDirectory);
-            Directory.CreateDirectory(_backupDirectory);
-
-            _httpClient = httpClient;
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-            _httpClient.Timeout = TimeSpan.FromMinutes(10);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+            limit.CancelAfter(TimeSpan.FromSeconds(40));
+            string json;
+            try { json = await GitHubReleaseFeed.FetchAsync(_http, Repository, !OperatingSystem.IsWindows(), limit.Token); }
+            // Nothing published yet, or not public.
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { return (null, false); }
+            var all = Read(json);
+            bool early = all.Any(r => r.IsPrerelease && UpdateInfo.CompareVersions(r.Version, current) == 0);
+            UpdateInfo? best = null;
+            foreach (var release in all)
+                if ((early || !release.IsPrerelease) && release.IsNewerThan(best?.Version ?? current)) best = release;
+            return (best, all.Count > 0);
         }
 
-        public string GetCurrentVersion()
+        public async Task<List<UpdateInfo>> HistoryAsync()
         {
-            try
-            {
-                var assembly = System.Reflection.Assembly.GetExecutingAssembly();
-                var version = assembly.GetName().Version;
-                return version?.ToString() ?? "1.0.0";
-            }
-            catch
-            {
-                return "1.0.0";
-            }
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            return Read(await GitHubReleaseFeed.HistoryAsync(_http, Repository, limit.Token));
         }
 
-        public async Task<UpdateState> CheckForUpdatesAsync(bool forceCheck = false)
+        private static List<UpdateInfo> Read(string json)
         {
-            var state = new UpdateState
-            {
-                CurrentVersion = GetCurrentVersion(),
-                IsChecking = true
-            };
-
-            if (IsManagedByRecompLauncher())
-            {
-                state.IsChecking = false;
-                state.UpdateAvailable = false;
-                StatusChanged?.Invoke("Updates are managed by RecompLauncher");
-                StateChanged?.Invoke(state);
-                return state;
-            }
-
-            StateChanged?.Invoke(state);
-            StatusChanged?.Invoke("Checking for updates...");
-
-            try
-            {
-                var releases = await FetchReleasesAsync();
-                var settings = _settingsManager.Load();
-
-                // Find the latest non-prerelease release with a valid launcher asset
-                UpdateInfo? latestUpdate = null;
-                UpdateInfo? ignoredUpdate = null;
-
-                foreach (var release in releases)
-                {
-                    if (release.Prerelease) continue;
-
-                    var asset = FindLauncherAsset(release);
-                    if (asset != null)
-                    {
-                        var version = release.TagName.TrimStart('v');
-                        var updateInfo = new UpdateInfo
-                        {
-                            Version = version,
-                            ReleaseName = release.Name ?? $"Version {version}",
-                            ReleaseNotes = release.Body ?? "",
-                            PublishedAt = release.PublishedAt,
-                            DownloadUrl = asset.BrowserDownloadUrl,
-                            FileName = asset.Name,
-                            FileSize = asset.Size,
-                            Sha256 = GitHubReleaseFeed.Digest(asset.Digest),
-                            IsPrerelease = release.Prerelease
-                        };
-
-                        // Verify this version is newer than current
-                        if (updateInfo.IsNewerThan(state.CurrentVersion))
-                        {
-                            // Check if user ignored this version
-                            if (settings.IgnoredUpdateVersion != version)
-                            {
-                                latestUpdate = updateInfo;
-                                break;
-                            }
-                            else
-                            {
-                                // Update was ignored, but still track it
-                                state.IgnoredVersion = version;
-                                ignoredUpdate = updateInfo;
-                            }
-                        }
-                    }
-                }
-
-                state.UpdateAvailable = latestUpdate != null;
-                state.LatestUpdate = latestUpdate;
-                state.IgnoredUpdate = ignoredUpdate;
-                state.LastCheckTime = DateTime.Now;
-                state.IsChecking = false;
-
-                // Save last check time
-                settings.LastUpdateCheck = state.LastCheckTime;
-                _settingsManager.Save(settings);
-
-                if (latestUpdate != null)
-                {
-                    StatusChanged?.Invoke($"Update available: {latestUpdate.Version}");
-                }
-                else
-                {
-                    StatusChanged?.Invoke("No updates available");
-                }
-            }
-            catch (Exception ex)
-            {
-                state.IsChecking = false;
-                state.ErrorMessage = ex.Message;
-                StatusChanged?.Invoke($"Update check failed: {ex.Message}");
-            }
-
-            StateChanged?.Invoke(state);
-            return state;
-        }
-
-        private async Task<List<GitHubRelease>> FetchReleasesAsync()
-        {
-            var json = await GitHubReleaseFeed.FetchAsync(_httpClient, Repository, false);
-            var releases = JsonSerializer.Deserialize(json, CoreJson.AnyCase.ListGitHubRelease);
-            return releases ?? new List<GitHubRelease>();
-        }
-
-        public async Task<List<UpdateInfo>> GetReleaseHistoryAsync()
-        {
-            var result = new List<UpdateInfo>();
-            var json = await GitHubReleaseFeed.HistoryAsync(_httpClient, Repository);
+            var list = new List<UpdateInfo>();
             foreach (var release in JsonSerializer.Deserialize(json, CoreJson.Default.ListGitHubRelease) ?? new List<GitHubRelease>())
             {
-                var asset = FindLauncherAsset(release);
-                if (asset == null) continue;
-                result.Add(new UpdateInfo {
-                    Version = release.TagName.TrimStart('v'),
-                    ReleaseName = (release.Name ?? release.TagName) + (release.Prerelease ? " (prerelease)" : ""),
-                    ReleaseNotes = release.Body ?? "", PublishedAt = release.PublishedAt,
+                var version = release.TagName.TrimStart('v', 'V');
+                if (release.Draft || !Numbers().IsMatch(version)) continue;
+                var asset = release.Assets.FirstOrDefault(a => GitHubReleaseFeed.Fits(a.Name, !OperatingSystem.IsWindows()) && a.Size is > 0 and < MaxPackage);
+                if (asset is null) continue;
+                list.Add(new UpdateInfo
+                {
+                    Version = version, ReleaseName = release.Name ?? version, ReleaseNotes = release.Body ?? "", PublishedAt = release.PublishedAt,
                     DownloadUrl = asset.BrowserDownloadUrl, FileName = asset.Name, FileSize = asset.Size,
-                    Sha256 = GitHubReleaseFeed.Digest(asset.Digest), IsPrerelease = release.Prerelease
+                    Sha256 = GitHubReleaseFeed.Digest(asset.Digest), IsPrerelease = release.Prerelease,
                 });
             }
-            return result;
+            return list;
         }
 
-        private GitHubAsset? FindLauncherAsset(GitHubRelease release)
+        [GeneratedRegex(@"^\d+\.\d+\.\d+(\.\d+)?(-[A-Za-z0-9.]+)?$")] private static partial Regex Numbers();
+
+        // ---------- Downloading ----------
+
+        /// <summary>Downloads a version and unpacks it beside the installation. A cut download goes on where it was left.</summary>
+        public async Task PrepareAsync(UpdateInfo info, Action<double>? progress = null, CancellationToken token = default)
         {
-            // Look for the launcher update package (zip file containing the launcher)
-            // Expected naming: AstroBotPC-AstroHybrid-{version}.zip or similar
-            foreach (var asset in release.Assets)
+            if (info.FileName.Length == 0 || Path.GetFileName(info.FileName) != info.FileName || info.FileName.IndexOfAny(new[] { '/', '\\', ':' }) >= 0)
+                throw new InvalidDataException("Invalid package name");
+            if (info.FileSize is <= 0 or >= MaxPackage) throw new InvalidDataException("Invalid package size");
+            if (!info.DownloadUrl.StartsWith("https://github.com/" + Repository + "/releases/download/", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The package is not from this project");
+            if (info.Sha256.Length != 64) throw new InvalidDataException("The package has no checksum");
+
+            var downloads = Path.Combine(Folder(_root), "download");
+            Directory.CreateDirectory(downloads);
+            var part = Path.Combine(downloads, info.Sha256[..16] + ".part");
+            foreach (var other in Directory.GetFiles(downloads)) if (other != part) File.Delete(other);
+
+            await DownloadAsync(info, part, progress, token);
+            string hash;
+            await using (var stream = File.OpenRead(part)) hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, token));
+            if (!hash.Equals(info.Sha256, StringComparison.OrdinalIgnoreCase))
             {
-                var name = asset.Name.ToLowerInvariant();
-                if (name.Contains("astrohybrid") && name.EndsWith(".zip") && !name.Contains("linux"))
-                {
-                    // The Windows package carries the whole runtime (~300 MB in 1.2.28) and grows with it;
-                    // the cap only rejects something that cannot be a launcher package.
-                    if (asset.Size > 0 && asset.Size < MaxUpdatePackageBytes)
-                    {
-                        return asset;
-                    }
-                }
+                File.Delete(part);
+                throw new InvalidDataException("The download does not match its checksum");
             }
-            return null;
+            progress?.Invoke(1);
+            await Task.Run(() => Unpack(info, part), CancellationToken.None);
+            File.Delete(part);
         }
 
-        public async Task<bool> DownloadUpdateAsync(UpdateInfo updateInfo, IProgress<(double Progress, string Status)>? progress = null)
+        private async Task DownloadAsync(UpdateInfo info, string part, Action<double>? progress, CancellationToken token)
         {
-            var state = new UpdateState
+            var have = File.Exists(part) ? new FileInfo(part).Length : 0;
+            if (have == info.FileSize) return;
+            if (have > info.FileSize) { File.Delete(part); have = 0; }
+
+            // A connection that goes silent is a cut one: the limit starts again with every piece that arrives.
+            using var silence = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var patience = TimeSpan.FromSeconds(45);
+            silence.CancelAfter(patience);
+            using var request = new HttpRequestMessage(HttpMethod.Get, info.DownloadUrl);
+            if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, silence.Token);
+            response.EnsureSuccessStatusCode();
+            if (response.StatusCode != HttpStatusCode.PartialContent) have = 0; // the server sends it whole
+            await using var source = await response.Content.ReadAsStreamAsync(silence.Token);
+            await using var target = new FileStream(part, have > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read);
+            var buffer = new byte[1 << 17];
+            double told = -1;
+            int count;
+            while ((count = await source.ReadAsync(buffer, silence.Token)) > 0)
             {
-                UpdateAvailable = true,
-                IsDownloading = true,
-                DownloadProgress = 0,
-                DownloadStatus = $"Updating to {updateInfo.Version}... starting download",
-                LatestUpdate = updateInfo,
-                CurrentVersion = GetCurrentVersion()
-            };
+                silence.CancelAfter(patience);
+                have += count;
+                if (have > info.FileSize) throw new InvalidDataException("The download is larger than published");
+                await target.WriteAsync(buffer.AsMemory(0, count), CancellationToken.None);
+                var now = (double)have / info.FileSize;
+                if (now - told < 0.005 && have < info.FileSize) continue;
+                progress?.Invoke(told = now);
+            }
+            if (have != info.FileSize) throw new IOException("The download was cut short");
+        }
 
-            StateChanged?.Invoke(state);
+        // What belongs to the player: a package that brings any of it is not one of ours.
+        private static readonly string[] Player = { "Build/RunHybrid/app0/", "Build/RunHybrid/_", "Build/astrohybrid-settings", "Build/launcher/", "Logs/" };
+        private static bool IsPlayers(string name) => Player.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
+        private void Unpack(UpdateInfo info, string package)
+        {
+            var ready = ReadyFolder(_root);
+            Forget(_root);
+            Directory.CreateDirectory(ready);
             try
             {
-                if (string.IsNullOrWhiteSpace(updateInfo.FileName) || Path.GetFileName(updateInfo.FileName) != updateInfo.FileName || updateInfo.FileName.IndexOfAny(new[] {'/', '\\', ':'}) >= 0)
-                    throw new InvalidDataException("Invalid update package filename");
-                if (updateInfo.FileSize <= 0 || updateInfo.FileSize >= MaxUpdatePackageBytes)
-                    throw new InvalidDataException("Invalid update package size");
-                var tempFile = Path.Combine(_tempDirectory, updateInfo.FileName);
-
-                // Clean up any existing temp file
-                if (File.Exists(tempFile))
+                if (info.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ZipFile.ExtractToDirectory(package, ready);
+                else
                 {
-                    File.Delete(tempFile);
+                    using var file = File.OpenRead(package);
+                    using var plain = new GZipStream(file, CompressionMode.Decompress);
+                    TarFile.ExtractToDirectory(plain, ready, false);
                 }
+                var from = PackageRoot(ready);
+                if (!File.Exists(Path.Combine(from, LauncherName))) throw new InvalidDataException("The package has no launcher");
+                var list = Path.Combine(from, ListName);
+                var said = File.Exists(list) ? File.ReadLines(list).FirstOrDefault() ?? "" : "";
+                // A package that carries another version than its release would be downloaded again at every start.
+                if (said.Split(' ')[^1] != info.Version) throw new InvalidDataException($"The package says \"{said}\" and its release {info.Version}");
+                if (Names(from).FirstOrDefault(IsPlayers) is { } name) throw new InvalidDataException("The package would replace the player's files: " + name);
+                // From here on the version is complete.
+                File.WriteAllLines(ReadyFile(_root), new[] { info.Version, Path.GetRelativePath(ready, from) });
+            }
+            catch { Forget(_root); throw; }
+        }
 
-                using var response = await _httpClient.GetAsync(updateInfo.DownloadUrl, HttpCompletionOption.ResponseHeadersRead);
-                response.EnsureSuccessStatusCode();
+        /// <summary>The folder with the files, also when the package wraps them in one.</summary>
+        public static string PackageRoot(string folder)
+        {
+            var inside = Directory.GetDirectories(folder);
+            return inside.Length == 1 && Directory.GetFiles(folder).Length == 0 ? inside[0] : folder;
+        }
 
-                var totalBytes = response.Content.Headers.ContentLength ?? -1L;
-                var buffer = new byte[8192];
-                var totalRead = 0L;
+        private static IEnumerable<string> Names(string folder) =>
+            Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/'));
 
-                using var stream = await response.Content.ReadAsStreamAsync();
-                using var fileStream = File.Create(tempFile);
+        // ---------- Putting it in place ----------
 
-                int bytesRead;
-                double reported = -1;
-                while ((bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+        /// <summary>The version downloaded and complete that waits for Apply, or null.</summary>
+        public static string? Ready(string root)
+        {
+            try { return File.Exists(ReadyFile(root)) ? File.ReadLines(ReadyFile(root)).FirstOrDefault() : null; }
+            catch (Exception ex) when (IsBusy(ex)) { return null; }
+        }
+
+        /// <summary>
+        /// Moves the waiting version into the installation, and the files it replaces to a folder that Sweep empties.
+        /// Windows lets a program in use be moved, so this works with the launcher open; the game must be closed.
+        /// When a file cannot be moved, everything goes back to where it was and the version keeps waiting.
+        /// </summary>
+        public static bool Apply(string root, string current, Action<string>? log = null)
+        {
+            if (Ready(root) is null) return false;
+            FileStream? alone = null;
+            var moves = new List<(string From, string To)>();
+            string version = "?";
+            try
+            {
+                // Two launchers of the same folder never do this at once.
+                alone = Patiently(() => new FileStream(Path.Combine(Folder(root), "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+                var lines = File.Exists(ReadyFile(root)) ? File.ReadAllLines(ReadyFile(root)) : Array.Empty<string>();
+                if (lines.Length < 2) return false;
+                version = lines[0];
+                var from = Path.GetFullPath(Path.Combine(ReadyFolder(root), lines[1]));
+                var target = Path.GetFullPath(root);
+                var old = Path.Combine(Folder(root), "old", DateTime.UtcNow.Ticks.ToString());
+                void Move(string a, string b)
                 {
-                    await fileStream.WriteAsync(buffer, 0, bytesRead);
-                    totalRead += bytesRead;
-                    if (totalRead > updateInfo.FileSize || totalRead >= MaxUpdatePackageBytes)
-                        throw new InvalidDataException("Update download exceeds its published size");
-
-                    if (totalBytes > 0)
+                    Directory.CreateDirectory(Path.GetDirectoryName(b)!);
+                    Patiently(() => { File.Move(a, b); return true; });
+                    moves.Add((a, b));
+                }
+                if (!Directory.Exists(from) || !Names(from).Any()) { Forget(root); return false; }
+                var before = Listed(Path.Combine(target, ListName));
+                var after = Listed(Path.Combine(from, ListName));
+                // The launcher goes last: until then, the one that can finish the job is in its place.
+                var names = Names(from).OrderBy(n => n == LauncherName ? 2 : n == ListName ? 1 : 0).ToArray();
+                foreach (var name in names)
+                {
+                    var to = Path.Combine(target, name);
+                    if (File.Exists(to)) Move(to, Path.Combine(old, name));
+                    Move(Path.Combine(from, name), to);
+                }
+                // What the version before had and this one no longer has.
+                if (after.Count > 0)
+                    foreach (var name in before.Except(after, StringComparer.OrdinalIgnoreCase))
                     {
-                        var progressPercent = (double)totalRead / totalBytes;
-                        // About 200 UI updates per download instead of one per 8 KB block.
-                        if (progressPercent - reported < 0.005 && totalRead < totalBytes) continue;
-                        reported = progressPercent;
-                        state.DownloadProgress = progressPercent;
-                        state.DownloadStatus = $"Updating to {updateInfo.Version}... {progressPercent:P0} ({FormatBytes(totalRead)} / {FormatBytes(totalBytes)})";
-                        StateChanged?.Invoke(state);
-                        progress?.Report((progressPercent, state.DownloadStatus));
+                        var gone = Path.GetFullPath(Path.Combine(target, name));
+                        if (gone.StartsWith(Path.TrimEndingDirectorySeparator(target) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && !IsPlayers(name) && File.Exists(gone))
+                            Move(gone, Path.Combine(old, name));
                     }
-                }
-
-                // Release the exclusive write handle before opening the package for hashing.
-                await fileStream.FlushAsync();
-                fileStream.Dispose();
-                if (totalRead != updateInfo.FileSize) throw new InvalidDataException("Update download is incomplete");
-                state.DownloadProgress = 1.0;
-                state.DownloadStatus = $"Updating to {updateInfo.Version}... verifying download";
-                StateChanged?.Invoke(state);
-
-                // Verify file integrity if SHA256 is provided
-                if (!string.IsNullOrEmpty(updateInfo.Sha256))
-                {
-                    var computedHash = await ComputeSha256Async(tempFile);
-                    if (!computedHash.Equals(updateInfo.Sha256, StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new InvalidOperationException("File integrity check failed: SHA256 mismatch");
-                    }
-                }
-
-                state.DownloadStatus = $"Updating to {updateInfo.Version}... download verified";
-                StateChanged?.Invoke(state);
+                Patiently(() => { File.Delete(ReadyFile(root)); return true; });
+                File.WriteAllText(DoneFile(root), current);
+                Forget(root);
+                log?.Invoke($"updated from {current} to {version}: {names.Length} files");
                 return true;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (IsBusy(ex))
             {
-                state.IsDownloading = false;
-                state.DownloadStatus = $"Update failed while downloading: {ex.Message}. Press Update to try again.";
-                state.ErrorMessage = ex.Message;
-                StateChanged?.Invoke(state);
+                log?.Invoke($"the update to {version} was not put in place: {ex.Message}");
+                for (var i = moves.Count - 1; i >= 0; i--)
+                    try { Patiently(() => { File.Move(moves[i].To, moves[i].From); return true; }); }
+                    catch (Exception back) when (IsBusy(back)) { log?.Invoke("not returned: " + back.Message); }
                 return false;
             }
+            finally { alone?.Dispose(); }
         }
 
-        public async Task<bool> InstallUpdateAsync(UpdateInfo updateInfo)
-        {
-            var state = new UpdateState
-            {
-                UpdateAvailable = true,
-                IsInstalling = true,
-                DownloadProgress = 1.0,
-                DownloadStatus = $"Updating to {updateInfo.Version}... preparing files",
-                LatestUpdate = updateInfo,
-                CurrentVersion = GetCurrentVersion()
-            };
-            StateChanged?.Invoke(state);
+        private static bool IsBusy(Exception ex) => ex is IOException or UnauthorizedAccessException;
 
+        /// <summary>An antivirus or the search service may hold a file for a moment: about a second of trying.</summary>
+        private static T Patiently<T>(Func<T> act)
+        {
+            for (var left = 12; ; left--)
+                try { return act(); }
+                catch (Exception ex) when (left > 0 && IsBusy(ex) && ex is not (FileNotFoundException or DirectoryNotFoundException)) { Thread.Sleep(80); }
+        }
+
+        private static HashSet<string> Listed(string list) => File.Exists(list)
+            ? File.ReadLines(list).Skip(1).Select(l => l.Trim().Replace('\\', '/')).Where(l => l.Length > 0 && !Path.IsPathRooted(l)).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>();
+
+        /// <summary>After an update: the version it came from, told once. Deletes what the update replaced.</summary>
+        public static string? Sweep(string root)
+        {
+            string? came = null;
             try
             {
-                var tempFile = Path.Combine(_tempDirectory, updateInfo.FileName);
-                if (!File.Exists(tempFile))
-                {
-                    throw new FileNotFoundException("Downloaded update file not found", tempFile);
-                }
-
-                // Create backup of current launcher
-                await BackupCurrentLauncherAsync();
-
-                state.DownloadStatus = $"Updating to {updateInfo.Version}... unpacking";
-                StateChanged?.Invoke(state);
-
-                // Extract to temp directory. The running executable cannot reliably replace itself,
-                // so a small updater process will copy these files after this process exits.
-                var extractDir = Path.Combine(_tempDirectory, "extract");
-                DeleteDirectorySafe(extractDir);
-                Directory.CreateDirectory(extractDir);
-
-                await Task.Run(() => ZipFile.ExtractToDirectory(tempFile, extractDir));
-
-                // Find the launcher executable in the extracted files
-                var launcherExe = FindLauncherExe(extractDir);
-                if (launcherExe == null)
-                {
-                    throw new InvalidOperationException("Launcher executable not found in update package");
-                }
-
-                // The files are copied in once the launcher has closed (it can't replace itself while
-                // running): the player presses "Restart launcher" (RestartToApplyUpdate).
-                _pendingUpdateSource = PackageRoot(extractDir);
-                state.IsInstalling = false;
-                state.IsReadyToRestart = true;
-                state.DownloadStatus = $"Update {updateInfo.Version} is ready. Restart the launcher to finish updating.";
-                StateChanged?.Invoke(state);
-
-                return true;
+                if (File.Exists(DoneFile(root))) { came = File.ReadAllText(DoneFile(root)).Trim(); File.Delete(DoneFile(root)); }
+                Delete(Path.Combine(Folder(root), "old"));
+                if (File.Exists(Path.Combine(root, "AstroHybrid.exe.config")))
+                    foreach (var name in Original) File.Delete(Path.Combine(root, name));
             }
-            catch (Exception ex)
-            {
-                state.IsInstalling = false;
-                state.DownloadStatus = $"Update failed while preparing: {ex.Message}. Press Update to try again.";
-                state.ErrorMessage = ex.Message;
-                StateChanged?.Invoke(state);
-
-                // Try to restore from backup
-                await RestoreFromBackupAsync();
-                return false;
-            }
+            catch (Exception ex) when (IsBusy(ex)) { } // still in use: next time
+            return came;
         }
 
-        private async Task BackupCurrentLauncherAsync()
+        // The libraries of the original project's launcher, for who puts Astroport Deluxe over AstroHybrid. The last one tells they are there.
+        private static readonly string[] Original =
         {
-            var backupDir = Path.Combine(_backupDirectory, DateTime.Now.ToString("yyyyMMdd_HHmmss"));
-            Directory.CreateDirectory(backupDir);
+            "Microsoft.Bcl.AsyncInterfaces.dll", "System.Buffers.dll", "System.Memory.dll", "System.Numerics.Vectors.dll",
+            "System.Runtime.CompilerServices.Unsafe.dll", "System.Text.Encodings.Web.dll", "System.Text.Json.dll", "System.Threading.Tasks.Extensions.dll",
+            "System.ValueTuple.dll", "ZstdSharp.dll", "AstroHybrid.exe.config",
+        };
 
-            var appDir = AppPath.Directory;
-            if (appDir != null)
-            {
-                foreach (var file in Directory.GetFiles(appDir, "*.exe"))
-                {
-                    File.Copy(file, Path.Combine(backupDir, Path.GetFileName(file)), true);
-                }
-                foreach (var file in Directory.GetFiles(appDir, "*.dll"))
-                {
-                    File.Copy(file, Path.Combine(backupDir, Path.GetFileName(file)), true);
-                }
-                foreach (var file in Directory.GetFiles(appDir, "*.config"))
-                {
-                    File.Copy(file, Path.Combine(backupDir, Path.GetFileName(file)), true);
-                }
-            }
-
-            await Task.CompletedTask;
+        /// <summary>Drops the version that waits.</summary>
+        public static void Forget(string root)
+        {
+            try { File.Delete(ReadyFile(root)); Delete(ReadyFolder(root)); }
+            catch (Exception ex) when (IsBusy(ex)) { }
         }
 
-        private async Task RestoreFromBackupAsync()
+        private static void Delete(string folder)
         {
-            try
-            {
-                var backups = Directory.GetDirectories(_backupDirectory);
-                if (backups.Length == 0) return;
-
-                var latestBackup = backups.OrderByDescending(d => d).First();
-                var appDir = AppPath.Directory;
-
-                if (appDir != null)
-                {
-                    foreach (var file in Directory.GetFiles(latestBackup, "*.exe"))
-                    {
-                        File.Copy(file, Path.Combine(appDir, Path.GetFileName(file)), true);
-                    }
-                    foreach (var file in Directory.GetFiles(latestBackup, "*.dll"))
-                    {
-                        File.Copy(file, Path.Combine(appDir, Path.GetFileName(file)), true);
-                    }
-                    foreach (var file in Directory.GetFiles(latestBackup, "*.config"))
-                    {
-                        File.Copy(file, Path.Combine(appDir, Path.GetFileName(file)), true);
-                    }
-                }
-            }
-            catch { }
-
-            await Task.CompletedTask;
-        }
-
-        // Release zips up to 1.2.2 hold everything inside one folder (AstroBotPC-AstroHybrid-x.y.z\...).
-        // Copying that layout as-is put the update in a subfolder of the install and left the running
-        // launcher unchanged, so the update was offered again forever. The package root is that folder
-        // when the archive is a single folder with no loose files, otherwise the extract folder itself.
-        public static string PackageRoot(string extractDir)
-        {
-            var directories = Directory.GetDirectories(extractDir);
-            if (directories.Length == 1 && Directory.GetFiles(extractDir).Length == 0)
-                return directories[0];
-            return extractDir;
-        }
-
-        private string? FindLauncherExe(string extractDir)
-        {
-            // Look for AstroHybrid.exe in the extracted package
-            var files = Directory.GetFiles(extractDir, "AstroHybrid.exe", SearchOption.AllDirectories);
-            if (files.Length > 0) return files[0];
-
-            // Also check for any .exe in root
-            files = Directory.GetFiles(extractDir, "*.exe", SearchOption.TopDirectoryOnly);
-            if (files.Length > 0) return files[0];
-
-            return null;
-        }
-
-        private async Task CopyUpdateFilesAsync(string extractDir)
-        {
-            var appDir = AppPath.Directory;
-            if (appDir == null) throw new InvalidOperationException("Cannot determine application directory");
-
-            // Copy all files from extract directory to app directory
-            foreach (var file in Directory.GetFiles(extractDir, "*.*", SearchOption.AllDirectories))
-            {
-                var relativePath = file.Substring(extractDir.Length + 1);
-                var destFile = Path.Combine(appDir, relativePath);
-                var destDir = Path.GetDirectoryName(destFile);
-
-                if (!string.IsNullOrEmpty(destDir))
-                {
-                    Directory.CreateDirectory(destDir);
-                }
-
-                File.Copy(file, destFile, true);
-            }
-
-            await Task.CompletedTask;
-        }
-
-        // Set by the program: closes its windows so the prepared files can replace it.
-        internal static Action CloseLauncher { get; set; } = () => Environment.Exit(0);
-
-        private string? _pendingUpdateSource;
-
-        public bool HasPendingUpdate => _pendingUpdateSource != null && Directory.Exists(_pendingUpdateSource);
-
-        // Closes the launcher; a small script copies the prepared update in place and starts the new
-        // launcher (apply-update.ps1).
-        public async Task RestartToApplyUpdateAsync()
-        {
-            if (!HasPendingUpdate)
-                throw new InvalidOperationException("No prepared update to install");
-            await ScheduleUpdateInstallAsync(_pendingUpdateSource!);
-        }
-
-        private async Task ScheduleUpdateInstallAsync(string extractDir)
-        {
-            var appDir = AppPath.Directory;
-            if (appDir == null) throw new InvalidOperationException("Cannot determine application directory");
-
-            var scriptPath = Path.Combine(_tempDirectory, "apply-update.ps1");
-            var currentPid = Process.GetCurrentProcess().Id;
-            var escapedSource = EscapePowerShellString(extractDir);
-            var escapedTarget = EscapePowerShellString(appDir);
-            var escapedExe = EscapePowerShellString(AppPath.Executable);
-            var escapedTemp = EscapePowerShellString(_tempDirectory);
-            var script = $@"
-$ErrorActionPreference = 'Stop'
-$source = (Get-Item -LiteralPath '{escapedSource}').FullName
-$target = '{escapedTarget}'
-$launcher = '{escapedExe}'
-$temp = '{escapedTemp}'
-$log = Join-Path $temp 'apply-update.log'
-while (Get-Process -Id {currentPid} -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 250 }}
-$failed = @()
-Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object {{
-    $relative = $_.FullName.Substring($source.Length).TrimStart('\')
-    $destination = Join-Path $target $relative
-    $directory = Split-Path -Parent $destination
-    $copied = $false
-    for ($try = 0; $try -lt 20 -and -not $copied; $try++) {{
-        try {{
-            if ($directory) {{ New-Item -ItemType Directory -Force -Path $directory | Out-Null }}
-            if (Test-Path -LiteralPath $destination) {{
-                try {{ (Get-Item -LiteralPath $destination -Force).Attributes = 'Normal' }} catch {{}}
-            }}
-            Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
-            $copied = $true
-        }} catch {{ Start-Sleep -Milliseconds 500 }}
-    }}
-    if (-not $copied) {{ $failed += $relative }}
-}}
-if ($failed.Count -eq 0) {{
-    Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction SilentlyContinue
-    Get-ChildItem -LiteralPath $temp -Filter '*.zip' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-    ""$(Get-Date -Format s) update applied"" | Out-File -FilePath $log -Append
-}} else {{
-    # Keep the prepared files so the next Update finishes the job; never leave the player without a launcher.
-    ""$(Get-Date -Format s) could not replace (in use?): $($failed -join ', ')"" | Out-File -FilePath $log -Append
-}}
-Start-Process -FilePath $launcher -WorkingDirectory $target
-Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
-";
-            File.WriteAllText(scriptPath, script, Encoding.UTF8);
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = "powershell.exe",
-                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WorkingDirectory = appDir
-            };
-            Process.Start(psi);
-            await Task.Delay(150);
-            CloseLauncher();
-        }
-
-        private static string EscapePowerShellString(string value) => value.Replace("'", "''");
-
-        internal static void DeleteDirectorySafe(string directory)
-        {
-            if (!Directory.Exists(directory)) return;
-            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
-            {
-                try { File.SetAttributes(file, FileAttributes.Normal); } catch { }
-            }
-            foreach (var dir in Directory.EnumerateDirectories(directory, "*", SearchOption.AllDirectories))
-            {
-                try { File.SetAttributes(dir, FileAttributes.Normal); } catch { }
-            }
-            Directory.Delete(directory, true);
-        }
-
-        private async Task<string> ComputeSha256Async(string filePath)
-        {
-            return await Task.Run(() =>
-            {
-                using var sha256 = SHA256.Create();
-                using var stream = File.OpenRead(filePath);
-                var hash = sha256.ComputeHash(stream);
-                return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
-            });
-        }
-
-        public void IgnoreVersion(string version)
-        {
-            var settings = _settingsManager.Load();
-            settings.IgnoredUpdateVersion = version;
-            _settingsManager.Save(settings);
-        }
-
-        public void ClearIgnoredVersion()
-        {
-            var settings = _settingsManager.Load();
-            settings.IgnoredUpdateVersion = null;
-            _settingsManager.Save(settings);
-        }
-
-        public async Task LaunchUpdaterAndExitAsync(string updateExePath)
-        {
-            // Create a small batch file to run the updater after this process exits
-            var batPath = Path.Combine(_tempDirectory, "run_updater.bat");
-            var appExe = AppPath.Executable;
-
-            var batContent = $@"
-@echo off
-timeout /t 2 /nobreak >nul
-start "" "" ""{updateExePath}""
-";
-            File.WriteAllText(batPath, batContent);
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                Arguments = $"/c \"{batPath}\"",
-                UseShellExecute = true,
-                CreateNoWindow = true
-            };
-
-            Process.Start(psi);
-
-            // Exit current application
-            CloseLauncher();
-        }
-
-        private static string FormatBytes(long bytes)
-        {
-            string[] suffixes = { "B", "KB", "MB", "GB" };
-            int i = 0;
-            double size = bytes;
-            while (size >= 1024 && i < suffixes.Length - 1)
-            {
-                size /= 1024;
-                i++;
-            }
-            return $"{size:F1} {suffixes[i]}";
-        }
-
-        public void Dispose()
-        {
-            _httpClient?.Dispose();
+            if (!Directory.Exists(folder)) return;
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)) if (file.IsReadOnly) file.IsReadOnly = false;
+            Directory.Delete(folder, true);
         }
     }
 }

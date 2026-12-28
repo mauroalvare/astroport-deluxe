@@ -70,11 +70,15 @@ namespace AstroHybrid.App.Models
         [JsonPropertyName("tag_name")]
         public string TagName { get; set; } = "";
 
+        // GitHub sends null for a release without a name or without notes.
         [JsonPropertyName("name")]
-        public string Name { get; set; } = "";
+        public string? Name { get; set; }
 
         [JsonPropertyName("body")]
-        public string Body { get; set; } = "";
+        public string? Body { get; set; }
+
+        [JsonPropertyName("draft")]
+        public bool Draft { get; set; }
 
         [JsonPropertyName("published_at")]
         public DateTime PublishedAt { get; set; }
@@ -89,7 +93,8 @@ namespace AstroHybrid.App.Models
     public class GitHubAsset
     {
         [JsonPropertyName("digest")]
-        public string Digest { get; set; } = "";
+        public string? Digest { get; set; }
+
         [JsonPropertyName("name")]
         public string Name { get; set; } = "";
 
@@ -101,30 +106,5 @@ namespace AstroHybrid.App.Models
 
         [JsonPropertyName("content_type")]
         public string ContentType { get; set; } = "";
-    }
-
-    public class UpdateState
-    {
-        public bool UpdateAvailable { get; set; }
-        public UpdateInfo? LatestUpdate { get; set; }
-        public UpdateInfo? IgnoredUpdate { get; set; }
-        public string CurrentVersion { get; set; } = "";
-        public DateTime LastCheckTime { get; set; }
-        public string? IgnoredVersion { get; set; }
-        public bool IsChecking { get; set; }
-        public string? ErrorMessage { get; set; }
-        public double DownloadProgress { get; set; }
-        public string DownloadStatus { get; set; } = "";
-        public bool IsDownloading { get; set; }
-        public bool IsInstalling { get; set; }
-        // The update is downloaded and unpacked; restarting the launcher puts it in place.
-        public bool IsReadyToRestart { get; set; }
-
-        // For the progress bar (0-100); DownloadProgress is 0-1.
-        public double DownloadPercent => DownloadProgress * 100.0;
-        public bool IsBusy => IsDownloading || IsInstalling;
-        public bool ShowUpdateButton => !IsBusy && !IsReadyToRestart;
-        // The update line under the banner: progress, "ready to restart" or an error.
-        public bool ShowUpdateStatus => IsBusy || IsReadyToRestart || (!string.IsNullOrEmpty(ErrorMessage) && !string.IsNullOrEmpty(DownloadStatus));
     }
 }

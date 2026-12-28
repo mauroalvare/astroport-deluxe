@@ -229,7 +229,7 @@ namespace AstroHybrid.App.Services
             Report(80, "Applying the faster-lighting patch...");
             var basePath = Path.Combine(_runHybrid, "AstroBot.exe");
             var baseBytes = File.ReadAllBytes(basePath);
-            if (ApplyShipBulletPatch(baseBytes, Log)) File.WriteAllBytes(basePath, baseBytes);
+            if (ApplyShipBulletPatch(baseBytes, Log)) WriteWhole(basePath, baseBytes);
             bool clothPatched = ApplyClothPhysicsPatches(baseBytes, Log);
             bool havokPatched = ApplyHavokContactShapeNullGuard(baseBytes, Log);
             bool cmdbufPatched = ApplyCommandBufferPatches(baseBytes, Log);
@@ -241,7 +241,7 @@ namespace AstroHybrid.App.Services
             Report(82, "Applying the physics fixes...");
             features.PhysicsFixes = ApplyPhysicsFixes(ref baseBytes, version, Log);
             if (clothPatched || havokPatched || cmdbufPatched || garlicPatched || palettePatched || progressPatched || features.PhysicsFixes)
-                File.WriteAllBytes(basePath, baseBytes);
+                WriteWhole(basePath, baseBytes);
             ApplyVariantPatches(baseBytes, features, overwriteExisting: true, overwriteUltrawide: true, Log);
             if (features.Ultrawide || features.SuperUltrawide)
                 features.UltrawidePatchVersion = NativeUltrawidePatcher.CurrentPatchVersion;
@@ -330,18 +330,23 @@ namespace AstroHybrid.App.Services
                 if (without == null) return true;
                 bytes = without;
             }
-            // A new file, then a swap: a launch that is cut short never leaves half an executable.
+            WriteWhole(path, bytes);
+            return enable;
+        }
+
+        // A new file, then a swap: a launcher that closes in the middle never leaves half an executable.
+        private static void WriteWhole(string path, byte[] bytes)
+        {
             var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 File.WriteAllBytes(temporary, bytes);
-                File.Replace(temporary, path, null);
+                File.Move(temporary, path, true);
             }
             finally
             {
                 File.Delete(temporary);
             }
-            return enable;
         }
 
         // What Run-AstroHybrid-Linux.sh reads, since it starts the game without the launcher.
@@ -1029,7 +1034,7 @@ namespace AstroHybrid.App.Services
             if (!File.Exists(path)) return false;
             var bytes = File.ReadAllBytes(path);
             bool patched = ApplyHavokContactShapeNullGuard(bytes, log);
-            if (patched) File.WriteAllBytes(path, bytes);
+            if (patched) WriteWhole(path, bytes);
             File.AppendAllLines(marker, new[] { exeName });
             return patched;
         }
@@ -1087,7 +1092,7 @@ namespace AstroHybrid.App.Services
             if (!File.Exists(path)) return false;
             var bytes = File.ReadAllBytes(path);
             bool patched = ApplyShipBulletPatch(bytes, log);
-            if (patched) File.WriteAllBytes(path, bytes);
+            if (patched) WriteWhole(path, bytes);
             File.AppendAllLines(marker, new[] { exeName });
             return patched;
         }
@@ -1181,7 +1186,7 @@ namespace AstroHybrid.App.Services
             if (seen.Contains(exeName, StringComparer.OrdinalIgnoreCase) == enable || !File.Exists(path)) return false;
             var bytes = File.ReadAllBytes(path);
             bool changed = enable ? ApplyHavokLockBackoff(bytes, log) : RemoveHavokLockBackoff(bytes, log);
-            if (changed) File.WriteAllBytes(path, bytes);
+            if (changed) WriteWhole(path, bytes);
             seen.RemoveAll(name => string.Equals(name, exeName, StringComparison.OrdinalIgnoreCase));
             if (enable) seen.Add(exeName);
             File.WriteAllLines(marker, seen);
@@ -1405,7 +1410,7 @@ namespace AstroHybrid.App.Services
             var bytes = File.ReadAllBytes(path);
             bool table = ApplyAll(bytes, new[] { ("cmdbuf_worker_mib_table_16", CommandBufferTable8, CommandBufferTable16) }, log);
             bool garlic = ApplyAll(bytes, new[] { ("garlic_pool_plus_256mib", GarlicPool, GarlicPoolRaised) }, log);
-            if (table || garlic) File.WriteAllBytes(path, bytes);
+            if (table || garlic) WriteWhole(path, bytes);
             File.AppendAllLines(marker, new[] { exeName });
             return table || garlic;
         }
@@ -1436,7 +1441,7 @@ namespace AstroHybrid.App.Services
             if (!File.Exists(path)) return false;
             var bytes = File.ReadAllBytes(path);
             bool patched = ApplyProgressGuards(bytes, log);
-            if (patched) File.WriteAllBytes(path, bytes);
+            if (patched) WriteWhole(path, bytes);
             File.AppendAllLines(marker, new[] { exeName });
             return patched;
         }
@@ -1548,7 +1553,7 @@ namespace AstroHybrid.App.Services
             if (!File.Exists(path)) return false;
             var bytes = File.ReadAllBytes(path);
             bool patched = ApplyBonePaletteTrim(bytes, log);
-            if (patched) File.WriteAllBytes(path, bytes);
+            if (patched) WriteWhole(path, bytes);
             File.AppendAllLines(marker, new[] { exeName });
             return patched;
         }
@@ -1688,7 +1693,7 @@ namespace AstroHybrid.App.Services
 
         private void WriteVariant(byte[] data, string name)
         {
-            File.WriteAllBytes(Path.Combine(_runHybrid, name + ".exe"), data);
+            WriteWhole(Path.Combine(_runHybrid, name + ".exe"), data);
             foreach (var json in Directory.GetFiles(_runHybrid, "AstroBot.*json"))
             {
                 var suffix = Path.GetFileName(json).Substring("AstroBot".Length);

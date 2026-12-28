@@ -182,6 +182,7 @@ public sealed class HomePage : Panel, IPage
             last.IsVisible = last.Text.Length > 0;
             notice.IsVisible = !S.Updates.Notice.Empty;
             notice.Words = S.Updates.Notice;
+            news.Words = S.Updates.Fresh ? new Say($"Updated to {Desktop.Version}: see what is new") : new Say($"New in {Desktop.Version}");
         };
         return Stack(name, second, state, Buttons(28, play, profile), last, below);
     }

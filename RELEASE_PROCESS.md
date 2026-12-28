@@ -1,180 +1,49 @@
-# AstroHybrid Launcher Release Process
+# Publishing a version
 
-This document describes how to prepare and publish a new launcher release that works with the automatic update system.
+Every installed launcher looks at the releases of `mauroalvare/astroport-deluxe` when it opens. A new version is downloaded in the
+background, checked against its SHA-256 and put in place when the launcher closes. Nobody has to do anything, so a release reaches
+players as soon as it is published: test the package first.
 
-## Overview
+## What the launcher expects
 
-The launcher checks for updates via the GitHub Releases API. When a new release is published with a properly formatted launcher package, users will be notified and can update directly from the launcher.
+- **Tag**: `v` and three numbers, `v1.0.1`. The same version as in `Launcher/Astroport.csproj`.
+- **Windows package**: `Astroport-Deluxe-1.0.1-Windows-x64.zip`, under 2 GB, with the files at its root and `package.txt` among them.
+- **Linux package**: `Astroport-Deluxe-1.0.1-Linux-x64.tar.gz`.
+- **Checksums**: each package with its `.sha256` beside it. GitHub's own digest is used first; the file covers the case where its API is
+  over the limit for a shared connection.
+- **Pre-releases** reach only the players who already use one. Drafts are never seen.
 
-## Release Package Requirements
+`package.txt` has the version in the first line and then every file of the package. With it the next version takes away what it no longer
+has. A package whose version is not the one of its release, or that brings a save, settings or game files, is refused.
 
-The launcher expects a ZIP file with the following naming convention:
-- **Pattern**: `AstroBotPC-AstroHybrid-{version}.zip` (e.g., `AstroBotPC-AstroHybrid-1.1.0.zip`)
-- **Size**: Must stay under 300 MiB: launchers up to 1.2.28 skip larger packages (make_release.ps1 enforces this); 1.2.29+ accept up to 2 GiB
-- **Contents**: The launcher executable (`AstroHybrid.exe`), its dependencies (DLLs, config files), and any resources
+## Making the Windows package
 
-## Preparing a Release
-
-### 1. Build the Launcher
-
-```powershell
-# Restore and rebuild in Release configuration so updated package dependencies replace stale output DLLs
-msbuild AstroHybrid.App/AstroHybrid.App.csproj /t:Restore,Rebuild /p:Configuration=Release
-```
-
-The built files will be in `AstroHybrid.App/bin/Release/`. The release script audits every bundled managed assembly reference against the copied DLL versions and generated binding redirects, and stops if a stale dependency would cause an assembly load failure. The same audit can be run separately with `Tests/test_managed_dependencies.ps1 -AppDir AstroHybrid.App/bin/Release`.
-
-### 2. Create the Release Package
-
-Create a ZIP file containing:
-- `AstroHybrid.exe`
-- All `*.dll` files from the build output
-- `AstroHybrid.exe.config` (the generated config with binding redirects)
-- `Resources/astrohybrid.ico` (if not embedded)
-- Any other required runtime files
-
-**Example PowerShell script:**
-```powershell
-$version = "1.1.0"
-$buildDir = "AstroHybrid.App\bin\Release"
-$packageName = "AstroBotPC-AstroHybrid-$version"
-$stageDir = "release\$packageName"
-
-# Clean and create staging directory
-if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
-New-Item -ItemType Directory -Force $stageDir | Out-Null
-
-# Copy launcher files
-Get-ChildItem $buildDir -File | Where-Object { $_.Extension -in '.exe', '.dll', '.config' } | Copy-Item -Destination $stageDir
-
-# Copy the generated config (has binding redirects)
-Copy-Item "$buildDir\AstroHybrid.exe.config" $stageDir
-
-# Audit the exact staged managed dependencies before creating the archive
-powershell -NoProfile -ExecutionPolicy Bypass -File Tests/test_managed_dependencies.ps1 -AppDir $stageDir
-if ($LASTEXITCODE -ne 0) { throw "Managed dependency audit failed" }
-
-# Create ZIP
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($stageDir, "release\$packageName.zip", [IO.Compression.CompressionLevel]::Optimal, $true)
-```
-
-### 3. Generate SHA256 (Optional but Recommended)
+1. Raise `<Version>` in `Launcher/Astroport.csproj`, and write what is new in `CHANGELOG.md` and in the page About.
+2. Build the renderer (`kyty_gpu.dll`) and the AnyPS5 modules, if they changed. See `Source/README.md`.
+3. Publish the launcher, put the runtime together and pack:
 
 ```powershell
-$zipPath = "release\AstroBotPC-AstroHybrid-$version.zip"
-$sha256 = Get-FileHash $zipPath -Algorithm SHA256 | Select-Object -ExpandProperty Hash
-Write-Host "SHA256: $sha256"
+dotnet publish Launcher\Astroport.csproj -c Release -r win-x64 -o Build\launcher
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\release\stage_runtime.ps1 -Official <1.2.41 zip> -Kyty <folder> -Prx <folder> -KytySource <folder> -MinGW <folder>
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools\release\make_release.ps1
 ```
 
-### 4. Create GitHub Release
+`make_release.ps1` refuses a `kyty_gpu.dll` built from another patch series, a launcher of another version, and anything that comes from
+a game copy or from a play session. It leaves the zip and its `.sha256` in `Build\releases`.
 
-1. Go to https://github.com/imnotsharingmyname/pcportastrobot/releases/new
-2. **Tag version**: `v{version}` (e.g., `v1.1.0`)
-3. **Release title**: `AstroHybrid {version}` (e.g., `AstroHybrid 1.1.0`)
-4. **Description**: Include release notes with:
-   - New features
-   - Bug fixes
-   - Improvements
-   - Known issues (if any)
-5. **Attach the ZIP file**: Upload `AstroBotPC-AstroHybrid-{version}.zip`
-6. **Publish release** (not as pre-release)
+## Before publishing
 
-### 5. Version Numbering
+- Install the zip in an empty folder, prepare the game, play and close.
+- Extract it over a copy of the version before: progress, settings and shaders have to stay.
+- Run the tests: `dotnet test Tests/AstroHybrid.App.Tests -c Release`.
 
-Use semantic versioning: `MAJOR.MINOR.PATCH`
-- **MAJOR**: Breaking changes, major redesigns
-- **MINOR**: New features, significant improvements
-- **PATCH**: Bug fixes, small improvements
+## Publishing
 
-The launcher compares versions numerically (e.g., 1.1.0 > 1.0.9).
-
-## How the Update System Works
-
-### Update Check Flow
-
-1. **On startup** (if enabled): Launcher checks for updates after a 3-second delay
-2. **Manual check**: User clicks "Check for Updates" in settings
-3. **Interval**: Checks at most once per 24 hours (configurable via `AutoCheckUpdates` setting)
-
-### GitHub API Query
-
-- Endpoint: `https://api.github.com/repos/imnotsharingmyname/pcportastrobot/releases`
-- Filters: Non-prerelease releases only
-- Asset matching: ZIP files containing "astrohybrid" in name, under 300 MB
-
-### Update Notification
-
-When an update is available:
-1. **Banner notification** appears at top of home page
-2. **Version badges** show "AVAILABLE" with new version number
-3. **"What's New" section** displays release notes
-4. **UPDATE button** appears next to PLAY button in bottom bar
-
-### Update Installation
-
-1. User clicks "Update Now" or "Update" button
-2. Launcher downloads ZIP to `%APPDATA%\AstroHybrid\Build\launcher\temp\`
-3. Verifies SHA256 (if provided in release metadata)
-4. Backs up current launcher to `%APPDATA%\AstroHybrid\Build\launcher\backup\`
-5. Extracts and installs new files
-6. Restarts launcher automatically
-
-### Error Handling
-
-- **Network errors**: Graceful fallback, shows error in status bar
-- **Download interrupted**: Can retry, partial downloads cleaned up
-- **Installation failed**: Automatic rollback from backup
-- **Offline mode**: Launcher works normally, update check skipped
-
-## Settings
-
-The following settings control update behavior (stored in `astrohybrid-settings.json`):
-
-| Setting | Type | Default | Description |
-|---------|------|---------|-------------|
-| `autoCheckUpdates` | bool | `true` | Enable automatic update checks on startup |
-| `lastUpdateCheck` | DateTime? | `null` | Timestamp of last update check |
-| `ignoredUpdateVersion` | string? | `null` | Version user chose to ignore |
-
-## Troubleshooting
-
-### Update Not Detected
-
-1. Verify release is **not** marked as pre-release
-2. Verify ZIP filename matches `AstroBotPC-AstroHybrid-{version}.zip`
-3. Verify ZIP size is under 300 MB
-4. Check GitHub API rate limits (unauthenticated: 60/hour)
-
-### Download Fails
-
-- Check internet connectivity
-- Verify GitHub CDN accessibility
-- Check disk space in temp directory
-
-### Installation Fails
-
-- Check write permissions to application directory
-- Antivirus may block file replacement
-- Check backup directory for rollback files
-
-## Example Release Notes Format
-
-```markdown
-## AstroHybrid 1.1.0
-
-### New Features
-- Added support for XYZ feature
-- New graphics preset for RTX 50 series
-
-### Improvements
-- Faster launcher startup
-- Reduced memory usage by 20%
-
-### Bug Fixes
-- Fixed crash when switching graphics cards
-- Resolved controller detection issue on Windows 11
-
-### Known Issues
-- None
+```powershell
+gh release create v1.0.1 --repo mauroalvare/astroport-deluxe --title "Astroport Deluxe 1.0.1" --notes-file notes.md Build\releases\Astroport-Deluxe-1.0.1-Windows-x64.zip Build\releases\Astroport-Deluxe-1.0.1-Windows-x64.zip.sha256
 ```
+
+The first lines of the notes are shown in the launcher, so start with what the player will notice.
+
+If a version turns out to be bad, publish a higher one that fixes it: installed launchers never go back by themselves. Players can
+choose an earlier version in Installation.

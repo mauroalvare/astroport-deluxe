@@ -389,6 +389,10 @@ namespace AstroHybrid.App.Models
         [JsonPropertyName("autoCheckUpdates")]
         public bool AutoCheckUpdates { get; set; } = true;
 
+        // A new version is downloaded by itself and put in place when the launcher closes.
+        [JsonPropertyName("autoInstallUpdates")]
+        public bool AutoInstallUpdates { get; set; } = true;
+
         // In-game trophy notifications (Trophies page); the game reads them as ASTROHYBRID_TROPHY_*.
         [JsonPropertyName("trophyNotifications")]
         public bool TrophyNotifications { get; set; } = TrophyNotificationOptions.DefaultEnabled;

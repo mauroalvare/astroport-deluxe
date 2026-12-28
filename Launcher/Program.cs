@@ -13,9 +13,15 @@ internal static class Program
     {
         if (Headless.Run(args) is { } code) return code;
         Headless.Watch();
+        // A version that came down the last time and could not be put in place at closing.
+        var root = FindRoot();
+        if (Updates.Finish(root, false)) { Updates.Reopen(args); return 0; }
         // Reading the PC starts before anything is drawn and runs beside the window's own start.
-        _ = new Session(FindRoot());
-        return Build().StartWithClassicDesktopLifetime(args);
+        _ = new Session(root);
+        var end = Build().StartWithClassicDesktopLifetime(args);
+        Session.Current.Settle();
+        if (Updates.Finish(root, true)) Updates.Reopen(args);
+        return end;
     }
 
     public static AppBuilder Build() => AppBuilder.Configure<App>().UsePlatformDetect().With(new Win32PlatformOptions { RenderingMode = Plain ? [Win32RenderingMode.Software] : [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software] });

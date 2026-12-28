@@ -141,13 +141,19 @@ public sealed class Session
         if (s.FrameGenMode != 0) s.FsrFrameGen = false;
     }
 
+    private Task _check = Task.CompletedTask;
+    /// <summary>The first look at the shaders after an update also brings the game's executables up to date: closing waits for it.</summary>
+    internal void Settle() { try { _check.Wait(TimeSpan.FromSeconds(60)); } catch (AggregateException) { } }
+    /// <summary>For what changes the same files.</summary>
+    internal async Task CheckedAsync() { try { await _check; } catch (Exception ex) { Log.Write("shader check: " + ex.Message); } }
+
     public async Task CheckShadersAsync()
     {
         if (!Install.IsInstalled || Journey.Busy) { Shaders = ShaderState.Unknown; Changed?.Invoke(); return; }
         Shaders = ShaderState.Checking;
         try
         {
-            (Shaders, ShadersAt) = await Task.Run(async () =>
+            var check = Task.Run(async () =>
             {
                 if (Game.IsGameRunning()) return (ShaderState.Unknown, null);
                 var variables = await Game.PreparationVariablesAsync(Settings, Pc);
@@ -156,6 +162,8 @@ public sealed class Session
                 var needed = ShaderPrep.Needed(RunHybrid, variables, Game.ReadLaunchEnvironment(variables), mode);
                 return (needed ? ShaderState.Missing : ShaderState.Ready, (DateTime?)null);
             });
+            _check = check;
+            (Shaders, ShadersAt) = await check;
         }
         catch (Exception ex)
         {
