@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
@@ -14,6 +15,21 @@ namespace AstroHybrid.App.Models
 
         [JsonPropertyName("releaseNotes")]
         public string ReleaseNotes { get; set; } = "";
+
+        /// <summary>What the notes say before their first heading, without the marks of Markdown.</summary>
+        public string Summary(int most = 420)
+        {
+            var text = "";
+            foreach (var raw in ReleaseNotes.Split('\n').Select(l => l.Trim()))
+            {
+                if (raw.StartsWith("#") && text.Length > 0) break;
+                if (raw.Length == 0 || raw.StartsWith("|") || raw.StartsWith("<") || raw.StartsWith("![")) continue;
+                var line = Regex.Replace(raw, @"\[([^\]]*)\]\([^)]*\)", "$1").TrimStart('#', '*', '-', ' ').Replace("**", "").Replace("`", "");
+                if (text.Length + line.Length > most) break;
+                text += (text.Length > 0 ? "\n" : "") + line;
+            }
+            return text;
+        }
 
         [JsonPropertyName("publishedAt")]
         public DateTime PublishedAt { get; set; }

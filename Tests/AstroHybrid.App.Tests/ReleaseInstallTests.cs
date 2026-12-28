@@ -167,6 +167,13 @@ namespace AstroHybrid.App.Tests
             PlayersFilesAreTheSame();
         }
 
+        [Theory]
+        [InlineData("It is **the same** as in [1.0.0](https://example.com/v1.0.0).\r\n\r\n## What it is\r\nA port", "It is the same as in 1.0.0.")]
+        [InlineData("## 1.0.2\n\n![picture](a.webp)\n- Faster\n- `F2` works\n\n## Installing\n1. Download", "1.0.2\nFaster\nF2 works")]
+        [InlineData("", "")]
+        public void TheSummaryOfTheNotesHasNoMarks(string notes, string shown) =>
+            Assert.Equal(shown, new UpdateInfo { ReleaseNotes = notes }.Summary());
+
         [Fact]
         public void ANoteWithoutFilesIsForgotten()
         {

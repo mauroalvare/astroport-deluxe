@@ -115,9 +115,7 @@ public sealed class Updates
     /// <summary>The first lines of what the release says, without its marks.</summary>
     internal static Say Notes(UpdateInfo info)
     {
-        var lines = info.ReleaseNotes.Split('\n').Select(l => l.Trim().TrimStart('#', '*', '-', ' ').Replace("**", "").Replace("`", "")).Where(l => l.Length > 0 && !l.StartsWith('|') && !l.StartsWith('<')).ToArray();
-        var text = "";
-        foreach (var line in lines) { if (text.Length + line.Length > 420) break; text += (text.Length > 0 ? "\n" : "") + line; }
+        var text = info.Summary();
         return text.Length > 0 ? (Say)text : new($"{Say.Size(info.FileSize)}. Your progress and your settings stay.");
     }
 

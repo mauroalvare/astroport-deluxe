@@ -3,6 +3,10 @@
 Versions of Astroport Deluxe. What came before is in the
 [releases of AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot/releases).
 
+## Next version
+
+- The notes of a new version are shown without links and marks.
+
 ## 1.0.1
 
 - When a file of the launcher is missing, for example because an antivirus took it, it says which one and downloads it again. Before, it
