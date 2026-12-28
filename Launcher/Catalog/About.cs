@@ -78,7 +78,7 @@ public static class About
         (new("The port"), new("Astroport Deluxe starts from AstroHybrid, by imnotsharingmyname and its contributors (github.com/imnotsharingmyname/pcportastrobot).")),
         (new("The engines"), new("AnyPS5 runs the code of the game and KytyPS5 draws it. Both are free software under the GPL-2.0.")),
         (new("Contributions in this version"), new(
-            "LLMLevi: faster video memory and pipelines. ODevStudio: vibration and sound of the DualSense, program cache and performance. Randomgamerw: the twelve settings for the detail of the world. saulob: cheats and timer. Majed-allababedi: texts in every language. xXJSONDeruloXx: steadier threads. Xarishark: RecompLauncher. innateessence: level testing tools. GrimacingSoftly: physics research.")),
+            "LLMLevi: FSR, AMD frame generation and the shader cache. ODevStudio: program cache, pipelines and the DualSense speaker. Randomgamerw: physics fixes and the twelve settings for the detail of the world. saulob: four cheats. Majed-allababedi: Arabic text. xXJSONDeruloXx: a crash with many characters on screen. Xarishark: RecompLauncher. innateessence: level testing tools. GrimacingSoftly: fewer stutters.")),
         (new("Before this version"), new("mlmarcus (AMD frame generation, Switch motion), LeungZ9 (.zar files), GhostRuntime, faycal, Hammanek, Michaelunkai, danzig666, Craig, red-Geck0, moey424, Mücahit Püren, Zacharias Xenakis, WANG Kaixun, Ricardo, Lucas Sandim and Carl Quirion.")),
         (new("Astroport Deluxe"), new("mauroalvare, with the help of AI assistants for the code and the tests.")));
 

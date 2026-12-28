@@ -644,7 +644,7 @@ namespace AstroHybrid.App.Services
                 foreach (var card in WindowsDevices.Present(WindowsDevices.DisplayClass))
                 {
                     if (!card.Id.StartsWith("PCI", StringComparison.OrdinalIgnoreCase)) continue;
-                    found.Add($"{card.Name} {card.DriverVersion} {card.Id}");
+                    found.Add($"{card.Name} {card.DriverVersion} {card.Id.ToUpperInvariant()}");
                 }
                 found.Sort(StringComparer.Ordinal);
                 return found.Count == 0 ? "unknown" : string.Join(", ", found);

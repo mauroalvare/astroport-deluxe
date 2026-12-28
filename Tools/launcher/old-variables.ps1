@@ -22,7 +22,7 @@ function Read-Case([hashtable]$change, [string]$card, [string]$maker) {
     foreach ($light in '', '-NonRT') { foreach ($wide in '', '-Ultrawide', '-SuperUltrawide') { foreach ($soft in '', '-SoftAssert') { if ($light -or -not $soft) { [IO.File]::WriteAllBytes((Join-Path $root "Build\RunHybrid\AstroBot$light$wide$soft.exe"), [byte[]]@(0xC3)) } } } }
     try {
         $settings = [Activator]::CreateInstance($settingsType)
-        foreach ($name in $change.Keys) { $p = $settingsType.GetProperty($name); $p.SetValue($settings, $(if ($p.PropertyType -eq [Nullable[bool]]) { [bool]$change[$name] } else { $change[$name] -as $p.PropertyType })) }
+        foreach ($name in $change.Keys) { $p = $settingsType.GetProperty($name); if (-not $p) { continue }; $p.SetValue($settings, $(if ($p.PropertyType -eq [Nullable[bool]]) { [bool]$change[$name] } else { $change[$name] -as $p.PropertyType })) }
         [void]$managerType.GetMethod('Save').Invoke((New-Of $managerType $root), @($settings))
         $saved = [IO.File]::ReadAllText((Join-Path $root 'Build\astrohybrid-settings.json'))
         $settings = $managerType.GetMethod('Load').Invoke((New-Of $managerType $root), @())
