@@ -3,6 +3,11 @@
 Versions of Astroport Deluxe. What came before is in the
 [releases of AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot/releases).
 
+## Next version
+
+- The launcher says how much its folder takes also before the game is prepared, instead of 0 B.
+- No extra space at the start of some explanations.
+
 ## 1.0.0
 
 Everything here is compared with AstroHybrid 1.2.41, the version this one starts from. The measurements are from a Ryzen 7 9700X with a

@@ -46,7 +46,11 @@ public readonly struct Say : IEquatable<Say>
     private string Told(Tongue tongue)
     {
         if (string.IsNullOrEmpty(_text)) return "";
-        if (_text == "\u0001") return ((Say)_values![0]).Told(tongue) + (tongue.Tight ? "" : " ") + ((Say)_values[1]).Told(tongue);
+        if (_text == "\u0001")
+        {
+            var (a, b) = (((Say)_values![0]).Told(tongue), ((Say)_values[1]).Told(tongue));
+            return a + (tongue.Tight || a.EndsWith('\n') || b.StartsWith('\n') ? "" : " ") + b;
+        }
         if (_raw) return _text;
         if (!tongue.Words.TryGetValue(_text, out var text))
         {
