@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AstroHybrid.App.Models;
 using AstroHybrid.App.Services;
-using AstroHybrid.App.ViewModels;
+using Astroport;
 using Xunit;
 
 namespace AstroHybrid.App.Tests
@@ -72,7 +72,7 @@ namespace AstroHybrid.App.Tests
         [InlineData(false, false, true, true)]
         public void BuildReplacementBlocksGameLaunchUntilRestart(bool downloading, bool installing, bool ready, bool blocked)
         {
-            Assert.Equal(blocked, MainWindowViewModel.BuildChangeBlocksLaunch(new UpdateState {
+            Assert.Equal(blocked, Updates.Blocks(new UpdateState {
                 IsDownloading = downloading, IsInstalling = installing, IsReadyToRestart = ready
             }));
         }

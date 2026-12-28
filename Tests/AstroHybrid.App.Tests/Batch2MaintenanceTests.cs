@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using AstroHybrid.App.Services;
-using AstroHybrid.App.ViewModels;
+using Astroport;
 using Xunit;
 
 namespace AstroHybrid.App.Tests
@@ -14,8 +14,7 @@ namespace AstroHybrid.App.Tests
             var temp = CreateTempDir();
             try
             {
-                var hint = MainWindowViewModel.DescribeKnownExitCode(-1073741515, temp);
-                Assert.Contains("0xC0000135", hint);
+                var hint = Troubles.FromCode(-1073741515, temp).Then.English;
                 Assert.Contains("kyty_gpu.dll", hint);
                 Assert.Contains("astrohybrid_host.dll", hint);
             }
@@ -37,8 +36,7 @@ namespace AstroHybrid.App.Tests
                 File.WriteAllText(Path.Combine(temp, "libs", "libkernel.prx"), "x");
                 File.WriteAllText(Path.Combine(temp, "libs", "libc.prx"), "x");
 
-                var hint = MainWindowViewModel.DescribeKnownExitCode(-1073741515, temp);
-                Assert.Contains("0xC0000135", hint);
+                var hint = Troubles.FromCode(-1073741515, temp).Then.English;
                 Assert.Contains("Visual C++", hint);
             }
             finally
@@ -48,12 +46,11 @@ namespace AstroHybrid.App.Tests
         }
 
         [Fact]
-        public void EntryPointNotFoundExitCodeExplainsMixedDllsAndVcRedist()
+        public void EntryPointNotFoundExitCodeExplainsMixedFilesAndKeepsTheProgress()
         {
-            var hint = MainWindowViewModel.DescribeKnownExitCode(-1073741511);
-            Assert.Contains("0xC0000139", hint);
-            Assert.Contains("Visual C++", hint);
-            Assert.Contains("Rebuild Installation", hint);
+            var hint = Troubles.FromCode(-1073741511, "").Then.English;
+            Assert.Contains("new folder", hint);
+            Assert.Contains("_sd_mem", hint);
         }
 
         [Fact]

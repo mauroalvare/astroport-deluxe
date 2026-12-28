@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- The program keeps the name every script, shortcut and older install knows. -->
+    <AssemblyName>AstroHybrid</AssemblyName>
+    <RootNamespace>Astroport</RootNamespace>
+    <Product>Astroport Deluxe</Product>
+    <Version>1.0.0</Version>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <StackTraceSupport>true</StackTraceSupport>
+    <DebugType>none</DebugType>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <WindowsLauncher Condition="'$(RuntimeIdentifier)'=='' and '$(OS)'=='Windows_NT'">true</WindowsLauncher>
+    <WindowsLauncher Condition="$(RuntimeIdentifier.StartsWith('win'))">true</WindowsLauncher>
+    <DefineConstants Condition="'$(WindowsLauncher)'=='true'">$(DefineConstants);WINDOWS;ASTROPORT</DefineConstants>
+    <DefineConstants Condition="'$(Shots)'=='true'">$(DefineConstants);DEBUGSHOTS</DefineConstants>
+    <NoWarn>$(NoWarn);CA1416;SYSLIB1054</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <AvaloniaResource Include="Assets/**" Exclude="Assets/**/*.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AstroHybrid.App.Tests" />
+  </ItemGroup>
+  <!-- What installs, prepares and starts the game: the same tested code as before, without its old window. -->
+  <ItemGroup Condition="'$(WindowsLauncher)'=='true'">
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.8" />
+    <Compile Include="../AstroHybrid.App/Models/*.cs" LinkBase="Core/Models" />
+    <Compile Include="../AstroHybrid.App/Services/**/*.cs" LinkBase="Core/Services" />
+    <EmbeddedResource Include="Text/Languages/*.json" LogicalName="words.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../AstroHybrid.App/Resources/controller-prompts.bin" LogicalName="AstroHybrid.App.Resources.controller-prompts.bin" />
+    <EmbeddedResource Include="../AstroHybrid.App/Resources/astrohybrid-fork-patches.json" LogicalName="AstroHybrid.App.Resources.astrohybrid-fork-patches.json" />
+    <EmbeddedResource Include="../AstroHybrid.App.Avalonia/Assets/Fonts/selawkb.ttf" LogicalName="AstroHybrid.App.Resources.selawkb.ttf" />
+  </ItemGroup>
+</Project>

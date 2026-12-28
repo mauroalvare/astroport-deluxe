@@ -551,12 +551,10 @@ namespace AstroHybrid.App.Services
                 DeleteManifest(path);
                 return;
             }
-            var payload = new
-            {
-                version = 1,
-                files
-            };
-            var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+            var list = new System.Text.Json.Nodes.JsonObject();
+            foreach (var file in files) list[file.Key] = file.Value;
+            var json = new System.Text.Json.Nodes.JsonObject { ["version"] = 1, ["files"] = list }
+                .ToJsonString(new JsonSerializerOptions(CoreJson.Indented.Options));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var temp = path + ".tmp";
             File.WriteAllText(temp, json);

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Management;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -641,12 +640,11 @@ namespace AstroHybrid.App.Services
             try
             {
                 var found = new List<string>();
-                using var searcher = new ManagementObjectSearcher("SELECT Name, DriverVersion, PNPDeviceID FROM Win32_VideoController");
-                foreach (ManagementObject card in searcher.Get())
+                // The text is compared with the one an earlier launcher saved, so its shape never changes.
+                foreach (var card in WindowsDevices.Present(WindowsDevices.DisplayClass))
                 {
-                    var pnp = card["PNPDeviceID"]?.ToString() ?? "";
-                    if (!pnp.StartsWith("PCI", StringComparison.OrdinalIgnoreCase)) continue;
-                    found.Add($"{card["Name"]} {card["DriverVersion"]} {pnp}");
+                    if (!card.Id.StartsWith("PCI", StringComparison.OrdinalIgnoreCase)) continue;
+                    found.Add($"{card.Name} {card.DriverVersion} {card.Id}");
                 }
                 found.Sort(StringComparer.Ordinal);
                 return found.Count == 0 ? "unknown" : string.Join(", ", found);

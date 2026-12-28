@@ -1,0 +1,127 @@
+#if DEBUGSHOTS
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Astroport.Scene;
+
+namespace Astroport.Ui;
+
+/// <summary>
+/// Development only: runs a script of steps against the real window, saves pictures of it and measures its frames.
+/// ASTROPORT_SCRIPT="wait 1500; shot home; go Graphics; wait 900; shot graphics; key Down; frames; quit"
+/// </summary>
+internal static class Probe
+{
+    public static void Attach(Window window)
+    {
+        if (Environment.GetEnvironmentVariable("ASTROPORT_SCRIPT") is not { Length: > 0 } script) return;
+        var folder = Environment.GetEnvironmentVariable("ASTROPORT_SHOTS") ?? ".";
+        if (Environment.GetEnvironmentVariable("ASTROPORT_SIZE") is { Length: > 0 } size)
+        {
+            var parts = size.Split('x');
+            window.Width = double.Parse(parts[0]); window.Height = double.Parse(parts[1]);
+        }
+        window.Topmost = true;
+        window.ShowActivated = false;
+        if (Environment.GetEnvironmentVariable("ASTROPORT_AT") is { Length: > 0 } at)
+        {
+            var parts = at.Split(',');
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Position = new PixelPoint(int.Parse(parts[0]), int.Parse(parts[1]));
+        }
+        SkyView.Frames = new List<double>(100000);
+        window.Opened += async (_, _) =>
+        {
+            var log = new List<string>();
+            try
+            {
+                foreach (var step in script.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var word = step.Split(' ', 2);
+                    var rest = word.Length > 1 ? word[1] : "";
+                    switch (word[0])
+                    {
+                        case "wait": await Task.Delay(int.Parse(rest)); break;
+                        case "go": ((Shell)window).Go(Enum.Parse<Room>(rest)); break;
+                        case "option": var p = rest.Split(' '); ((Shell)window).OpenOption(Enum.Parse<Room>(p[0]), p[1]); break;
+                        case "find": ((Shell)window).Search(); await Task.Delay(250); (Glass.Current!.Top as Finder)!.Write(rest); break;
+                        case "seek": log.Add(rest + " -> " + string.Join(", ", Finder.Find(rest, Session.Current).Select(o => o.Id)) + $" of {Options.All.Length}; plain {Finder.Plain("Iluminación Ñandú")}"); break;
+                        case "lang": Text.Say.Use(Text.Tongue.Find(rest)); break;
+                        case "key":
+                            var target = window.FocusManager?.GetFocusedElement() as Interactive ?? window;
+                            target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Enum.Parse<Key>(rest), Source = target });
+                            break;
+                        case "shot": log.Add($"{Program.Started} {rest}: {((Shell)window).Where} {DateTime.Now:ss.fff}"); Capture(window, Path.Combine(folder, rest + ".png")); break;
+                        case "mark": SkyView.Frames.Clear(); break;
+                        case "frames": log.Add(rest + ": " + Pace()); break;
+                        case "act": Options.All.First(o => o.Id == rest).Do!(Session.Current); break;
+                        case "stage": var q = rest.Split(' '); Session.Current.Journey.Pretend(q[0], q.Length > 1 ? double.Parse(q[1], System.Globalization.CultureInfo.InvariantCulture) : 0); break;
+                        case "pad": ((Shell)window).Press(Enum.Parse<Input.PadKeys>(rest), true); break;
+                        case "missing": log.AddRange(Text.Say.Missing.Select(t => "NO TEXT " + t)); break;
+                        case "first": log.Add(First()); break;
+                        case "quit": File.WriteAllLines(Path.Combine(folder, "log.txt"), log); window.Close(); break;
+                    }
+                }
+            }
+            catch (Exception ex) { File.WriteAllText(Path.Combine(folder, "log.txt"), ex.ToString()); window.Close(); }
+        };
+    }
+
+    private static string First()
+    {
+        var start = Process.GetCurrentProcess().StartTime.ToUniversalTime();
+        var now = DateTime.UtcNow;
+        var ago = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency - (_first ??= SkyView.Frames![0]);
+        return FormattableString.Invariant($"first frame {(now - start).TotalMilliseconds - ago:0} ms");
+    }
+
+    private static double? _first;
+
+    private static string Pace()
+    {
+        var frames = SkyView.Frames!.ToArray();
+        var gaps = frames.Zip(frames.Skip(1), (a, b) => b - a).OrderBy(v => v).ToArray();
+        if (gaps.Length < 10) return "no frames";
+        return FormattableString.Invariant($"{gaps.Length} frames; average {1000 / gaps.Average():0.0} fps; median {gaps[gaps.Length / 2]:0.00} ms; p99 {gaps[(int)(gaps.Length * 0.99)]:0.00} ms; worst {gaps[^1]:0.00} ms");
+    }
+
+    /// <summary>What the screen really shows: the shader only exists on the graphics card.</summary>
+    private static void Capture(Window window, string file)
+    {
+        var at = window.PointToScreen(default);
+        var scale = window.RenderScaling;
+        Screen.Save(file, at.X, at.Y, (int)(window.Bounds.Width * scale), (int)(window.Bounds.Height * scale));
+    }
+
+    private static class Screen
+    {
+        public static unsafe void Save(string file, int x, int y, int w, int h)
+        {
+            var screen = GetDC(0);
+            var memory = CreateCompatibleDC(screen);
+            var header = new Header { Size = 40, Width = w, Height = -h, Planes = 1, Bits = 32 };
+            var bitmap = CreateDIBSection(memory, ref header, 0, out var bits, 0, 0);
+            var old = SelectObject(memory, bitmap);
+            BitBlt(memory, 0, 0, w, h, screen, x, y, 0x00CC0020);
+            using (var pixels = new SkiaSharp.SKPixmap(new SkiaSharp.SKImageInfo(w, h, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Opaque), bits))
+            using (var data = pixels.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100))
+            using (var output = File.Create(file)) data.SaveTo(output);
+            SelectObject(memory, old); DeleteObject(bitmap); DeleteDC(memory); ReleaseDC(0, screen);
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct Header { public int Size, Width, Height; public short Planes, Bits; public int Compression, SizeImage, X, Y, Used, Important; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetDC(nint w);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int ReleaseDC(nint w, nint dc);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint dc);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateDIBSection(nint dc, ref Header info, uint usage, out nint bits, nint section, uint offset);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint item);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteObject(nint item);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool BitBlt(nint to, int x, int y, int w, int h, nint from, int sx, int sy, uint rop);
+    }
+}
+#endif

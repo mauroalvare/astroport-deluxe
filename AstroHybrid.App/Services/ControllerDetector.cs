@@ -4,7 +4,6 @@ using System.Linq;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
-using System.Management;
 using System.Runtime.InteropServices;
 using AstroHybrid.App.Models;
 
@@ -16,28 +15,19 @@ namespace AstroHybrid.App.Services
         {
             var controllers = new List<ControllerInfo>();
 
-            // Keep WMI, WinMM, and XInput isolated so a WMI failure (e.g. under Wine - #59, #61)
-            // never prevents WinMM and XInput detection from running.
-            try
+            // Keep the device list, WinMM and XInput isolated so one failing (e.g. under Wine - #59, #61)
+            // never prevents the others from running.
+            foreach (var device in WindowsDevices.Present(WindowsDevices.HidClass))
             {
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT DeviceID, Name, PNPDeviceID, Status FROM Win32_PnPEntity WHERE (PNPClass = 'GameController' OR PNPClass = 'HIDClass') AND Status = 'OK'");
-
-                foreach (var obj in searcher.Get())
-                {
-                    var controller = CreateControllerInfo(obj);
-                    if (controller != null)
-                        controllers.Add(controller);
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"WMI controller detection error: {ex.Message}");
+                if (!WindowsDevices.IsGameController(device) || device.Name.Length == 0) continue;
+                var controller = ClassifyController(device.Name, device.Id, device.Id, 0, 0);
+                if (!controllers.Any(c => c.Type == controller.Type && c.Name == controller.Name))
+                    controllers.Add(controller);
             }
 
             try
             {
-                var probe = new ProcessStartInfo(typeof(ControllerDetector).Assembly.Location,
+                var probe = new ProcessStartInfo(AppPath.Executable,
                     "--probe-legacy-controllers");
                 foreach (var controller in ReadLegacyProbe(probe, 5000))
                 {
@@ -73,18 +63,6 @@ namespace AstroHybrid.App.Services
             }
 
             return controllers;
-        }
-
-        private ControllerInfo? CreateControllerInfo(ManagementBaseObject obj)
-        {
-            var name = obj["Name"]?.ToString() ?? "";
-            var deviceId = obj["DeviceID"]?.ToString() ?? "";
-            var pnpId = obj["PNPDeviceID"]?.ToString() ?? "";
-
-            if (string.IsNullOrEmpty(name))
-                return null;
-
-            return ClassifyController(name.Trim(), deviceId, pnpId, 0, 0);
         }
 
         private static ControllerInfo ClassifyController(string name, string instanceId, string pnpId, ushort vid, ushort pid)
@@ -164,7 +142,7 @@ namespace AstroHybrid.App.Services
                 }
                 if (process.ExitCode != 0 || !output.Wait(1000) || !errors.Wait(1000) ||
                     output.Result.Length > 65536) return new List<ControllerInfo>();
-                return (JsonSerializer.Deserialize<List<ControllerInfo>>(output.Result) ?? new List<ControllerInfo>())
+                return (JsonSerializer.Deserialize(output.Result, CoreJson.Default.ListControllerInfo) ?? new List<ControllerInfo>())
                     .Where(c => c != null && c.IsConnected && !string.IsNullOrWhiteSpace(c.Name)).Take(16).ToList();
             }
             catch (Exception ex)
@@ -184,7 +162,7 @@ namespace AstroHybrid.App.Services
                 var controllers = new List<ControllerInfo>();
                 DetectWinMmControllers(controllers);
                 using var output = new StreamWriter(Console.OpenStandardOutput());
-                output.Write(JsonSerializer.Serialize(controllers));
+                output.Write(JsonSerializer.Serialize(controllers, CoreJson.Default.ListControllerInfo));
                 return 0;
             }
             catch (Exception) { return 1; }

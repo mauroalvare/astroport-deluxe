@@ -8,6 +8,10 @@ namespace AstroHybrid.App.Models
 {
     public class AppSettings
     {
+        // Language of the launcher itself: "en", "es", or empty for the one of the desktop.
+        [JsonPropertyName("launcherLanguage")]
+        public string LauncherLanguage { get; set; } = "";
+
         [JsonPropertyName("lighting")]
         public int Lighting { get; set; } = 0;
 
@@ -522,7 +526,7 @@ namespace AstroHybrid.App.Models
             CheatInfiniteTime = CheatCatalog.Sanitize(CheatId.InfiniteTime, CheatInfiniteTime);
             CheatTimerMultiplier = CheatCatalog.Sanitize(CheatId.TimerMultiplier, CheatTimerMultiplier);
             CheatOneHitKill = CheatCatalog.Sanitize(CheatId.OneHitKill, CheatOneHitKill);
-            if (Controller < 0 || Controller > 4) Controller = 0;
+            if (Controller < 0 || Controller > 5) Controller = 0;
             if (ControllerPrompts < 0 || ControllerPrompts > 1) ControllerPrompts = 0;
             DualSenseSpeakerVolume = Math.Max(0, Math.Min(100, DualSenseSpeakerVolume));
             if (CpPriority < 0 || CpPriority > 2) CpPriority = 2;

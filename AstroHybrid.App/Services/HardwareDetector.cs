@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Management;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using AstroHybrid.App.Models;
@@ -48,6 +47,9 @@ namespace AstroHybrid.App.Services
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         static extern bool EnumDisplaySettings(string? device, int mode, ref DevMode info);
 
+        [DllImport("user32.dll")]
+        static extern int GetSystemMetrics(int index);
+
         [DllImport("kernel32.dll")]
         static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
 
@@ -67,7 +69,7 @@ namespace AstroHybrid.App.Services
             // Detect display settings
             try
             {
-                var dm = new DevMode { dmSize = (short)Marshal.SizeOf(typeof(DevMode)) };
+                var dm = new DevMode { dmSize = (short)Marshal.SizeOf<DevMode>() };
                 if (EnumDisplaySettings(null, -1, ref dm) && dm.dmDisplayFrequency > 1)
                 {
                     info.RefreshRate = dm.dmDisplayFrequency;
@@ -77,8 +79,8 @@ namespace AstroHybrid.App.Services
                 else
                 {
                     // Fallback to screen bounds
-                    info.ScreenWidth = (int)System.Windows.SystemParameters.PrimaryScreenWidth;
-                    info.ScreenHeight = (int)System.Windows.SystemParameters.PrimaryScreenHeight;
+                    info.ScreenWidth = GetSystemMetrics(0);
+                    info.ScreenHeight = GetSystemMetrics(1);
                 }
                 for (int mode = 0; EnumDisplaySettings(null, mode, ref dm); mode++)
                     info.DisplaySizes.Add((dm.dmPelsWidth, dm.dmPelsHeight));
@@ -93,7 +95,7 @@ namespace AstroHybrid.App.Services
             // Detect RAM
             try
             {
-                var ms = new MemoryStatus { dwLength = (uint)Marshal.SizeOf(typeof(MemoryStatus)) };
+                var ms = new MemoryStatus { dwLength = (uint)Marshal.SizeOf<MemoryStatus>() };
                 if (GlobalMemoryStatusEx(ref ms))
                 {
                     info.RamGb = (int)Math.Round(ms.ullTotalPhys / 1073741824.0);
@@ -102,63 +104,40 @@ namespace AstroHybrid.App.Services
             catch { }
 
             // Detect CPU
-            try
-            {
-                using var searcher = new ManagementObjectSearcher("SELECT Name, NumberOfLogicalProcessors FROM Win32_Processor");
-                foreach (var obj in searcher.Get())
-                {
-                    info.CpuName = obj["Name"]?.ToString()?.Trim() ?? "Unknown CPU";
-                    if (obj["NumberOfLogicalProcessors"] != null)
-                        info.CpuThreads = Convert.ToInt32(obj["NumberOfLogicalProcessors"]);
-                    break;
-                }
-            }
-            catch
-            {
-                info.CpuName = Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? "Unknown CPU";
-                info.CpuThreads = Environment.ProcessorCount;
-            }
+            (info.CpuName, info.CpuThreads) = WindowsDevices.Processor();
 
             return info;
         }
 
         // Every adapter Windows knows about, with integrated/discrete classified and the NVIDIA
-        // features resolved per card. Win32_VideoController lists adapters that are not connected to
+        // features resolved per card. The list has adapters that are not connected to
         // a display, which is exactly the discrete card of a hybrid-graphics laptop.
         private static List<GpuAdapter> DetectGpus()
         {
             var adapters = new List<GpuAdapter>();
             string primaryName = PrimaryDisplayAdapterName();
 
-            try
+            foreach (var card in WindowsDevices.Present(WindowsDevices.DisplayClass))
             {
-                using var searcher = new ManagementObjectSearcher(
-                    "SELECT Name, AdapterCompatibility, DriverVersion, PNPDeviceID FROM Win32_VideoController");
-                foreach (var obj in searcher.Get())
+                if (card.Name.Length == 0 || IsVirtualAdapter(card.Name, card.Id)) continue;
+
+                var gpu = new GpuAdapter
                 {
-                    var name = obj["Name"]?.ToString()?.Trim() ?? "";
-                    var pnp = obj["PNPDeviceID"]?.ToString()?.Trim() ?? "";
-                    if (name.Length == 0 || IsVirtualAdapter(name, pnp)) continue;
+                    Name = card.Name,
+                    PnpDeviceId = card.Id,
+                    DriverVersion = card.DriverVersion,
+                    Vendor = VendorOf(card.Provider, card.Id, card.Name),
+                    VramMb = (int)(card.MemoryBytes / (1024 * 1024))
+                };
+                ClassifyGpu(gpu);
+                ApplyFeatureSupport(gpu);
 
-                    var gpu = new GpuAdapter
-                    {
-                        Name = name,
-                        PnpDeviceId = pnp,
-                        DriverVersion = obj["DriverVersion"]?.ToString()?.Trim() ?? "",
-                        Vendor = VendorOf(obj["AdapterCompatibility"]?.ToString(), pnp, name)
-                    };
-                    ClassifyGpu(gpu);
-                    ApplyFeatureSupport(gpu);
-                    gpu.VramMb = VideoMemoryMb(pnp);
-
-                    // Windows can list one card twice (two drivers bound to it); keep the first.
-                    if (adapters.Exists(a => SameAdapter(a.Name, gpu.Name))) continue;
-                    adapters.Add(gpu);
-                }
+                // Windows can list one card twice (two drivers bound to it); keep the first.
+                if (adapters.Exists(a => SameAdapter(a.Name, gpu.Name))) continue;
+                adapters.Add(gpu);
             }
-            catch { }
 
-            // No WMI (service disabled, lockdown): fall back to the display adapter, the old result.
+            // The registry could not be read: fall back to the display adapter.
             if (adapters.Count == 0 && primaryName.Length > 0)
             {
                 var gpu = new GpuAdapter { Name = primaryName, IsPrimaryDisplay = true };
@@ -183,32 +162,6 @@ namespace AstroHybrid.App.Services
             return adapters;
         }
 
-        // Dedicated video memory of the card with this PNP device ID, in MiB, from its display driver key
-        // (HardwareInformation.qwMemorySize; Win32_VideoController.AdapterRAM stops at 4 GB). 0 when unknown.
-        private static int VideoMemoryMb(string pnpDeviceId)
-        {
-            if (string.IsNullOrEmpty(pnpDeviceId)) return 0;
-            try
-            {
-                var device = pnpDeviceId.Split('\\');
-                var hardwareId = device.Length >= 2 ? (device[0] + "\\" + device[1]).ToLowerInvariant() : pnpDeviceId.ToLowerInvariant();
-                using var displayClass = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
-                    @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
-                if (displayClass == null) return 0;
-                foreach (var subName in displayClass.GetSubKeyNames())
-                {
-                    using var key = displayClass.OpenSubKey(subName);
-                    var matching = (key?.GetValue("MatchingDeviceId") as string ?? "").ToLowerInvariant();
-                    if (matching.Length == 0 || !hardwareId.StartsWith(matching, StringComparison.Ordinal)) continue;
-                    var value = key?.GetValue("HardwareInformation.qwMemorySize");
-                    long bytes = value is long l ? l : value is byte[] b && b.Length >= 8 ? BitConverter.ToInt64(b, 0) : 0;
-                    if (bytes > 0) return (int)(bytes / (1024 * 1024));
-                }
-            }
-            catch { }
-            return 0;
-        }
-
         // Name of the adapter Windows uses for the desktop (the integrated one on most laptops).
         private static string PrimaryDisplayAdapterName()
         {
@@ -217,7 +170,7 @@ namespace AstroHybrid.App.Services
             {
                 for (int i = 0; ; i++)
                 {
-                    var dd = new DisplayDevice { cb = Marshal.SizeOf(typeof(DisplayDevice)) };
+                    var dd = new DisplayDevice { cb = Marshal.SizeOf<DisplayDevice>() };
                     if (!EnumDisplayDevices(null, i, ref dd, 0)) break;
                     var name = dd.DeviceString?.Trim() ?? "";
                     if (name.Length == 0) continue;
@@ -232,7 +185,7 @@ namespace AstroHybrid.App.Services
 
         // Display drivers that are not a card the game can render on: Parsec, indirect display
         // drivers (IDD), remote sessions, USB displays and Microsoft's fallback adapter all show up
-        // in Win32_VideoController as software devices (ROOT\...).
+        // in the list as software devices (ROOT\...).
         private static bool IsVirtualAdapter(string name, string pnp)
         {
             if (pnp.StartsWith(@"ROOT\", StringComparison.OrdinalIgnoreCase)) return true;

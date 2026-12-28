@@ -15,9 +15,9 @@ namespace AstroHybrid.App.Services
 {
     public class UpdateService
     {
-        private const string GitHubApiUrl = "https://api.github.com/repos/imnotsharingmyname/pcportastrobot/releases";
-        private const string GitHubRepoUrl = "https://github.com/imnotsharingmyname/pcportastrobot";
-        private const string UserAgent = "AstroHybrid-Launcher";
+        // Astroport Deluxe's own releases: the original project's would replace this build with theirs.
+        internal const string Repository = "mauroalvare/astroport-deluxe";
+        private const string UserAgent = "Astroport-Deluxe";
         private const long MaxUpdatePackageBytes = 2L * 1024 * 1024 * 1024;
 
         private readonly string _rootDirectory;
@@ -168,19 +168,16 @@ namespace AstroHybrid.App.Services
 
         private async Task<List<GitHubRelease>> FetchReleasesAsync()
         {
-            var json = await GitHubReleaseFeed.FetchAsync(_httpClient, "imnotsharingmyname/pcportastrobot", false);
-            var releases = JsonSerializer.Deserialize<List<GitHubRelease>>(json, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
+            var json = await GitHubReleaseFeed.FetchAsync(_httpClient, Repository, false);
+            var releases = JsonSerializer.Deserialize(json, CoreJson.AnyCase.ListGitHubRelease);
             return releases ?? new List<GitHubRelease>();
         }
 
         public async Task<List<UpdateInfo>> GetReleaseHistoryAsync()
         {
             var result = new List<UpdateInfo>();
-            var json = await GitHubReleaseFeed.HistoryAsync(_httpClient, "imnotsharingmyname/pcportastrobot");
-            foreach (var release in JsonSerializer.Deserialize<List<GitHubRelease>>(json) ?? new List<GitHubRelease>())
+            var json = await GitHubReleaseFeed.HistoryAsync(_httpClient, Repository);
+            foreach (var release in JsonSerializer.Deserialize(json, CoreJson.Default.ListGitHubRelease) ?? new List<GitHubRelease>())
             {
                 var asset = FindLauncherAsset(release);
                 if (asset == null) continue;
@@ -377,7 +374,7 @@ namespace AstroHybrid.App.Services
             var backupDir = Path.Combine(_backupDirectory, DateTime.Now.ToString("yyyyMMdd_HHmmss"));
             Directory.CreateDirectory(backupDir);
 
-            var appDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            var appDir = AppPath.Directory;
             if (appDir != null)
             {
                 foreach (var file in Directory.GetFiles(appDir, "*.exe"))
@@ -405,7 +402,7 @@ namespace AstroHybrid.App.Services
                 if (backups.Length == 0) return;
 
                 var latestBackup = backups.OrderByDescending(d => d).First();
-                var appDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+                var appDir = AppPath.Directory;
 
                 if (appDir != null)
                 {
@@ -455,7 +452,7 @@ namespace AstroHybrid.App.Services
 
         private async Task CopyUpdateFilesAsync(string extractDir)
         {
-            var appDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            var appDir = AppPath.Directory;
             if (appDir == null) throw new InvalidOperationException("Cannot determine application directory");
 
             // Copy all files from extract directory to app directory
@@ -476,6 +473,9 @@ namespace AstroHybrid.App.Services
             await Task.CompletedTask;
         }
 
+        // Set by the program: closes its windows so the prepared files can replace it.
+        internal static Action CloseLauncher { get; set; } = () => Environment.Exit(0);
+
         private string? _pendingUpdateSource;
 
         public bool HasPendingUpdate => _pendingUpdateSource != null && Directory.Exists(_pendingUpdateSource);
@@ -491,14 +491,14 @@ namespace AstroHybrid.App.Services
 
         private async Task ScheduleUpdateInstallAsync(string extractDir)
         {
-            var appDir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            var appDir = AppPath.Directory;
             if (appDir == null) throw new InvalidOperationException("Cannot determine application directory");
 
             var scriptPath = Path.Combine(_tempDirectory, "apply-update.ps1");
             var currentPid = Process.GetCurrentProcess().Id;
             var escapedSource = EscapePowerShellString(extractDir);
             var escapedTarget = EscapePowerShellString(appDir);
-            var escapedExe = EscapePowerShellString(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            var escapedExe = EscapePowerShellString(AppPath.Executable);
             var escapedTemp = EscapePowerShellString(_tempDirectory);
             var script = $@"
 $ErrorActionPreference = 'Stop'
@@ -549,8 +549,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
             };
             Process.Start(psi);
             await Task.Delay(150);
-            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
-                System.Windows.Application.Current.Shutdown()));
+            CloseLauncher();
         }
 
         private static string EscapePowerShellString(string value) => value.Replace("'", "''");
@@ -598,7 +597,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
         {
             // Create a small batch file to run the updater after this process exits
             var batPath = Path.Combine(_tempDirectory, "run_updater.bat");
-            var appExe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            var appExe = AppPath.Executable;
 
             var batContent = $@"
 @echo off
@@ -618,7 +617,7 @@ start "" "" ""{updateExePath}""
             Process.Start(psi);
 
             // Exit current application
-            System.Windows.Application.Current.Shutdown();
+            CloseLauncher();
         }
 
         private static string FormatBytes(long bytes)

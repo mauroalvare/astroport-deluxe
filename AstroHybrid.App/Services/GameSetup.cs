@@ -48,7 +48,7 @@ namespace AstroHybrid.App.Services
             try
             {
                 var path = Path.Combine(runHybrid, FileName);
-                return File.Exists(path) ? JsonSerializer.Deserialize<GameFeatures>(File.ReadAllText(path)) : null;
+                return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), CoreJson.Default.GameFeatures) : null;
             }
             catch
             {
@@ -252,7 +252,7 @@ namespace AstroHybrid.App.Services
             Log($"faster lighting: {features.FasterLighting}, real-time speed: {features.RealTimeSpeed}");
 
             File.WriteAllText(Path.Combine(_runHybrid, GameFeatures.FileName),
-                JsonSerializer.Serialize(features, new JsonSerializerOptions { WriteIndented = true }));
+                JsonSerializer.Serialize(features, CoreJson.Indented.GameFeatures));
             InstallationManager.SaveManifest(_root,
                 InstallationManager.CreateManifest(_root, selectedSource, version, titleId, features.SetupAt));
             Report(100, "Done.");
@@ -282,7 +282,7 @@ namespace AstroHybrid.App.Services
             try
             {
                 File.WriteAllText(Path.Combine(_runHybrid, GameFeatures.FileName),
-                    JsonSerializer.Serialize(features, new JsonSerializerOptions { WriteIndented = true }));
+                    JsonSerializer.Serialize(features, CoreJson.Indented.GameFeatures));
             }
             catch
             {
@@ -351,7 +351,7 @@ namespace AstroHybrid.App.Services
             if (features == null || features.PhysicsFixes == present) return;
             features.PhysicsFixes = present;
             File.WriteAllText(Path.Combine(_runHybrid, GameFeatures.FileName),
-                JsonSerializer.Serialize(features, new JsonSerializerOptions { WriteIndented = true }));
+                JsonSerializer.Serialize(features, CoreJson.Indented.GameFeatures));
         }
 
         private void ApplyVariantPatches(byte[] baseBytes, GameFeatures features, bool overwriteExisting, bool overwriteUltrawide, Action<string> log)

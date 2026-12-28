@@ -1,5 +1,4 @@
 using System;
-using System.CodeDom.Compiler;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -9,8 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using AstroHybrid.App.Services;
-using AstroHybrid.App.ViewModels;
-using Microsoft.CSharp;
+using Astroport;
 using Xunit;
 
 namespace AstroHybrid.App.Tests
@@ -215,7 +213,7 @@ namespace AstroHybrid.App.Tests
             writer.Write("frozen here");
             writer.Flush();
             using var archive = new ZipArchive(new MemoryStream(), ZipArchiveMode.Update);
-            MainWindowViewModel.AddToArchive(archive, log);
+            Records.Add(archive, log);
             using var reader = new StreamReader(Assert.Single(archive.Entries).Open());
             Assert.Equal("frozen here", reader.ReadToEnd());
         }
@@ -276,8 +274,8 @@ namespace AstroHybrid.App.Tests
 
             public TestProgram()
             {
-                using var compiler = new CSharpCodeProvider();
-                var result = compiler.CompileAssemblyFromSource(new CompilerParameters(new[] { "System.dll" }, ExecutablePath) { GenerateExecutable = true }, @"
+                var source = Path.ChangeExtension(ExecutablePath, ".cs");
+                File.WriteAllText(source, @"
 using System; using System.Diagnostics; using System.IO; using System.Threading;
 static class P { static int Main() {
     string root = Path.GetFullPath(""..\\..""); string[] mode = Environment.GetEnvironmentVariable(""PROBE629_MODE"").Split(':');
@@ -285,7 +283,15 @@ static class P { static int Main() {
     Console.WriteLine(""running""); File.WriteAllText(Path.Combine(root, ""ready-"" + Process.GetCurrentProcess().Id), """");
     for (int i = 0; i < 1200; i++) { if (mode[0] == ""exit-when-told"" && File.Exists(Path.Combine(root, ""exit""))) return int.Parse(mode[1]); Thread.Sleep(50); }
     return 99; } }");
-                Assert.False(result.Errors.HasErrors, string.Join("\n", result.Errors.Cast<CompilerError>()));
+                // The compiler that comes with every Windows.
+                var csc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
+                using (var compiler = Process.Start(new ProcessStartInfo(csc, $"/nologo /out:\"{ExecutablePath}\" \"{source}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!)
+                {
+                    var said = compiler.StandardOutput.ReadToEnd();
+                    compiler.WaitForExit();
+                    Assert.True(compiler.ExitCode == 0, said);
+                }
+                File.Delete(source);
             }
 
             public void Dispose() => File.Delete(ExecutablePath);

@@ -25,57 +25,67 @@ namespace AstroHybrid.App.Services
             return null;
         }
 
-        public static IReadOnlyList<HdrDisplayInfo> Query()
+        // Calls go through the vtables (dxgi.h order): a natively compiled program has no built-in COM support.
+        public static unsafe IReadOnlyList<HdrDisplayInfo> Query()
         {
             var result = new List<HdrDisplayInfo>();
-            var iid = typeof(IDXGIFactory1).GUID;
-            if (CreateDXGIFactory1(ref iid, out var factoryObject) != 0 || factoryObject == null) return result;
-            var factory = (IDXGIFactory1)factoryObject;
+            var factoryId = new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
+            var output6Id = new Guid("068346e8-aaec-4b84-add7-137f513f77a1");
+            IntPtr factory;
+            if (CreateDXGIFactory1(&factoryId, &factory) != 0 || factory == IntPtr.Zero) return result;
             try
             {
-                for (uint a = 0; factory.EnumAdapters1(a, out var adapter) == 0; a++)
+                IntPtr adapter;
+                for (uint a = 0; ((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)Slot(factory, 12))(factory, a, &adapter) == 0; a++)
                 {
                     try
                     {
-                        for (uint o = 0; adapter.EnumOutputs(o, out var output) == 0; o++)
+                        IntPtr output;
+                        for (uint o = 0; ((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, int>)Slot(adapter, 7))(adapter, o, &output) == 0; o++)
                         {
+                            IntPtr output6 = IntPtr.Zero;
                             try
                             {
-                                if (output is IDXGIOutput6 output6 && output6.GetDesc1(out var desc) == 0 && desc.AttachedToDesktop != 0)
+                                if (((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Slot(output, 0))(output, &output6Id, &output6) != 0) continue;
+                                DxgiOutputDesc1 desc;
+                                if (((delegate* unmanaged[Stdcall]<IntPtr, DxgiOutputDesc1*, int>)Slot(output6, 27))(output6, &desc) != 0 ||
+                                    desc.AttachedToDesktop == 0) continue;
+                                result.Add(new HdrDisplayInfo
                                 {
-                                    result.Add(new HdrDisplayInfo
-                                    {
-                                        DeviceName = desc.DeviceName ?? "",
-                                        IsPrimary = desc.Left == 0 && desc.Top == 0,
-                                        HdrOn = desc.ColorSpace == DxgiColorSpaceRgbFullG2084NoneP2020,
-                                        MaxLuminance = desc.MaxLuminance,
-                                        MinLuminance = desc.MinLuminance,
-                                        MaxFullFrameLuminance = desc.MaxFullFrameLuminance,
-                                        Left = desc.Left,
-                                        Top = desc.Top,
-                                        Width = desc.Right - desc.Left,
-                                        Height = desc.Bottom - desc.Top,
-                                    });
-                                }
+                                    DeviceName = new string(desc.DeviceName),
+                                    IsPrimary = desc.Left == 0 && desc.Top == 0,
+                                    HdrOn = desc.ColorSpace == DxgiColorSpaceRgbFullG2084NoneP2020,
+                                    MaxLuminance = desc.MaxLuminance,
+                                    MinLuminance = desc.MinLuminance,
+                                    MaxFullFrameLuminance = desc.MaxFullFrameLuminance,
+                                    Left = desc.Left,
+                                    Top = desc.Top,
+                                    Width = desc.Right - desc.Left,
+                                    Height = desc.Bottom - desc.Top,
+                                });
                             }
                             finally
                             {
-                                Marshal.ReleaseComObject(output);
+                                if (output6 != IntPtr.Zero) Marshal.Release(output6);
+                                Marshal.Release(output);
                             }
                         }
                     }
                     finally
                     {
-                        Marshal.ReleaseComObject(adapter);
+                        Marshal.Release(adapter);
                     }
                 }
             }
             finally
             {
-                Marshal.ReleaseComObject(factory);
+                Marshal.Release(factory);
             }
             return result;
         }
+
+        internal static IntPtr Slot(IntPtr instance, int index) =>
+            Marshal.ReadIntPtr(Marshal.ReadIntPtr(instance), index * IntPtr.Size);
 
         // Windows Auto HDR for the game's executables: the global switch in DirectXUserGlobalSettings and a
         // per-application override under UserGpuPreferences ("AutoHDREnable=..." in both). Auto HDR only
@@ -114,13 +124,13 @@ namespace AstroHybrid.App.Services
 
         private const int DxgiColorSpaceRgbFullG2084NoneP2020 = 12;
 
-        [DllImport("dxgi.dll")]
-        private static extern int CreateDXGIFactory1(ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object factory);
+        [DllImport("dxgi.dll", ExactSpelling = true)]
+        private static extern unsafe int CreateDXGIFactory1(Guid* riid, IntPtr* factory);
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct DxgiOutputDesc1
+        [StructLayout(LayoutKind.Sequential)]
+        private unsafe struct DxgiOutputDesc1
         {
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+            public fixed char DeviceName[32];
             public int Left, Top, Right, Bottom;
             public int AttachedToDesktop;
             public int Rotation;
@@ -131,40 +141,6 @@ namespace AstroHybrid.App.Services
             public float MinLuminance;
             public float MaxLuminance;
             public float MaxFullFrameLuminance;
-        }
-
-        // Vtable order of dxgi.h; only the methods called have real signatures.
-        [ComImport, Guid("770aae78-f26f-4dba-a829-253c83d1b387"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IDXGIFactory1
-        {
-            void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
-            void EnumAdapters(); void MakeWindowAssociation(); void GetWindowAssociation(); void CreateSwapChain();
-            void CreateSoftwareAdapter();
-            [PreserveSig] int EnumAdapters1(uint index, out IDXGIAdapter1 adapter);
-        }
-
-        [ComImport, Guid("29038f61-3839-4626-91fd-086879011a05"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IDXGIAdapter1
-        {
-            void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
-            [PreserveSig] int EnumOutputs(uint index, [MarshalAs(UnmanagedType.IUnknown)] out object output);
-        }
-
-        [ComImport, Guid("068346e8-aaec-4b84-add7-137f513f77a1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface IDXGIOutput6
-        {
-            // IDXGIObject
-            void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
-            // IDXGIOutput
-            void GetDesc(); void GetDisplayModeList(); void FindClosestMatchingMode(); void WaitForVBlank();
-            void TakeOwnership(); void ReleaseOwnership(); void GetGammaControlCapabilities(); void SetGammaControl();
-            void GetGammaControl(); void SetDisplaySurface(); void GetDisplaySurfaceData(); void GetFrameStatistics();
-            // IDXGIOutput1
-            void GetDisplayModeList1(); void FindClosestMatchingMode1(); void GetDisplaySurfaceData1(); void DuplicateOutput();
-            // IDXGIOutput2, 3, 4, 5
-            void SupportsOverlays(); void CheckOverlaySupport(); void CheckOverlayColorSpaceSupport(); void DuplicateOutput1();
-            // IDXGIOutput6
-            [PreserveSig] int GetDesc1(out DxgiOutputDesc1 desc);
         }
     }
 }

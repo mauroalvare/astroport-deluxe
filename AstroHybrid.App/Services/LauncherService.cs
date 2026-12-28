@@ -6,9 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 using AstroHybrid.App.Models;
-using AstroHybrid.App.Views;
 
 namespace AstroHybrid.App.Services
 {
@@ -37,6 +35,12 @@ namespace AstroHybrid.App.Services
         }
 
         public string RootDirectory => _rootDirectory;
+        // Shows the shader preparation Play needs and answers whether to go on; the interface sets it.
+        internal static Func<LauncherService, Dictionary<string, string>, ShaderPrep.Mode, Task<bool>>? PrepareBeforePlay { get; set; }
+
+        // The game's own process appeared (after the shaders, if they had to be prepared).
+        internal Action? Started { get; set; }
+
         // The game's display as DXGI describes it (tests replace it).
         internal Func<HdrDisplayInfo?> HdrDisplayProbe { get; set; } = HdrDisplay.Primary;
 
@@ -95,9 +99,7 @@ namespace AstroHybrid.App.Services
                 var launchEnvironment = await Task.Run(() => ReadLaunchEnvironment(envVars));
                 if (await Task.Run(() => ShaderPrep.Needed(runHybridPath, envVars, launchEnvironment, prepMode)))
                 {
-                    var app = Application.Current;
-                    if (app?.Dispatcher != null &&
-                        !app.Dispatcher.Invoke(() => ShaderPrepWindow.PrepareBeforePlay(this, envVars, prepMode))) return 0;
+                    if (PrepareBeforePlay != null && !await PrepareBeforePlay(this, envVars, prepMode)) return 0;
                     // The preparation runs the game's executable too, and "Play now" ends it.
                     await Task.Run(() => EnsureNoGameLeft());
                 }
@@ -179,7 +181,7 @@ namespace AstroHybrid.App.Services
                             if (game == null && candidate.ParentId == script.Id) game = candidate;
                             else candidate.Dispose();
                         }
-                        if (game != null) LogLaunch($"game started: {game}");
+                        if (game != null) { LogLaunch($"game started: {game}"); Started?.Invoke(); }
                     }
                     if (game == null)
                     {
@@ -653,7 +655,7 @@ namespace AstroHybrid.App.Services
             {
                 try
                 {
-                    var preset = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(presetPath));
+                    var preset = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(presetPath), CoreJson.Default.DictionaryStringString);
                     if (preset != null)
                     {
                         foreach (var kvp in preset)
@@ -1392,8 +1394,7 @@ namespace AstroHybrid.App.Services
         // The console language number for the Windows display language; English (United States) when unknown.
         public static int WindowsLanguage()
         {
-            var culture = System.Globalization.CultureInfo.CurrentUICulture;
-            string name = culture.Name, two = culture.TwoLetterISOLanguageName;
+            string name = DesktopLanguage.Name, two = DesktopLanguage.TwoLetters;
             switch (name)
             {
                 case "pt-BR": return 17;

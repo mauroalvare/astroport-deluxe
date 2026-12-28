@@ -210,42 +210,6 @@ namespace AstroHybrid.App.Tests
         }
 
         [Fact]
-        public void BothLaunchersShareTheOptionsAndTheEnvironmentNames()
-        {
-            var root = FindRepositoryRoot();
-            var avaloniaProject = File.ReadAllText(Path.Combine(root, "AstroHybrid.App.Avalonia", "AstroHybrid.App.Avalonia.csproj"));
-            var backend = File.ReadAllText(Path.Combine(root, "AstroHybrid.App.Avalonia", "Services", "Backend.cs"));
-            var view = File.ReadAllText(Path.Combine(root, "AstroHybrid.App.Avalonia", "Views", "GraphicsView.axaml.cs"));
-
-            Assert.Contains(@"..\AstroHybrid.App\Models\WindowSizeOptions.cs", avaloniaProject);
-            Assert.Contains("WindowSizeOptions.WidthVariable", backend);
-            Assert.Contains("WindowSizeOptions.HeightVariable", backend);
-            Assert.Contains("WindowSizeOptions.Labels(_settings.Width, _settings.Height)", view);
-            Assert.Equal("KYTY_GPU_WINDOW_WIDTH", WindowSizeOptions.WidthVariable);
-            Assert.Equal("KYTY_GPU_WINDOW_HEIGHT", WindowSizeOptions.HeightVariable);
-        }
-
-        [Fact]
-        public void LinuxResolutionsGiveTheSameWindowSizesAsTheWindowsOnes()
-        {
-            var root = FindRepositoryRoot();
-            var displaySizes = File.ReadAllText(Path.Combine(root, "AstroHybrid.App.Avalonia", "Services", "DisplaySizes.cs"));
-            var linux = Regex.Matches(displaySizes, @"new\((?<w>\d+),\s*(?<h>\d+)")
-                .Cast<Match>().Select(m => (int.Parse(m.Groups["w"].Value), int.Parse(m.Groups["h"].Value))).ToList();
-
-            Assert.NotEmpty(linux);
-            var windows = AppSettings.ResolutionPresets.Select(p => (p.Width, p.Height)).ToList();
-            foreach (var (width, height) in linux)
-            {
-                Assert.Contains((width, height), windows);
-                var linuxLabels = WindowSizeOptions.Labels(width, height);
-                var settings = new AppSettings { Size = windows.IndexOf((width, height)), Ultrawide = AppSettings.GetAspectRatio(windows.IndexOf((width, height))) != 16 };
-                settings.ResolutionSize(out int w, out int h);
-                Assert.Equal(linuxLabels, WindowSizeOptions.Labels(w, h));
-            }
-        }
-
-        [Fact]
         public void FiveFortyPPresetResolvesTo960x540WithoutShiftingExistingIndices()
         {
             var settings = new AppSettings { Size = 10, Ultrawide = false };

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using AstroHybrid.App.Models;
 using AstroHybrid.App.Services;
-using AstroHybrid.App.ViewModels;
 using Xunit;
 
 namespace AstroHybrid.App.Tests
@@ -198,23 +197,6 @@ namespace AstroHybrid.App.Tests
             HdrCalibration.FillPattern(texels, width, height, 2, values);
             Assert.Contains(HdrOptions.PackPqGrey(200), texels);
             Assert.DoesNotContain(symbol, texels);
-        }
-
-        [Fact]
-        public void EveryHdrBindingOfTheGraphicsPageExistsOnItsViewModel()
-        {
-            var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            while (directory != null && !File.Exists(Path.Combine(directory.FullName, "AstroHybrid.App", "Views", "GraphicsSettingsView.xaml")))
-                directory = directory.Parent;
-            Assert.NotNull(directory);
-            var xaml = File.ReadAllText(Path.Combine(directory!.FullName, "AstroHybrid.App", "Views", "GraphicsSettingsView.xaml"));
-            var names = Regex.Matches(xaml, @"\{Binding\s+(?:Path=)?(?<name>\w*Hdr\w*)")
-                .Cast<Match>().Select(m => m.Groups["name"].Value).Distinct().ToList();
-
-            Assert.Contains("HdrModeIndex", names);
-            Assert.Contains("CalibrateHdrCommand", names);
-            foreach (var name in names)
-                Assert.True(typeof(GraphicsSettingsViewModel).GetProperty(name) != null, name + " is bound but not on the view model");
         }
 
         public void Dispose()

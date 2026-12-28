@@ -1,12 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.Drawing.Text;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using SkiaSharp;
 
 namespace AstroHybrid.App.Services
 {
@@ -456,24 +453,16 @@ namespace AstroHybrid.App.Services
             return result;
         }
 
-        // ---------------------------------------------------------------- drawing (GDI+)
+        // ---------------------------------------------------------------- drawing
 
-        private static readonly Lazy<FontFamily> Font = new Lazy<FontFamily>(LoadFont);
-        private static PrivateFontCollection? _fonts;
+        private static readonly Lazy<SKTypeface> Font = new Lazy<SKTypeface>(LoadFont);
 
         // Selawik Bold (SIL OFL, AstroHybrid.App.Avalonia/Assets/Fonts), embedded so the prompts look the
         // same on every PC.
-        private static FontFamily LoadFont()
+        private static SKTypeface LoadFont()
         {
             using var stream = typeof(KeyboardPrompts).Assembly.GetManifestResourceStream("AstroHybrid.App.Resources.selawkb.ttf");
-            if (stream == null) return FontFamily.GenericSansSerif;
-            var bytes = new byte[stream.Length];
-            stream.Read(bytes, 0, bytes.Length);
-            var memory = Marshal.AllocCoTaskMem(bytes.Length); // kept for the process: GDI+ reads it later
-            Marshal.Copy(bytes, 0, memory, bytes.Length);
-            _fonts = new PrivateFontCollection();
-            _fonts.AddMemoryFont(memory, bytes.Length);
-            return _fonts.Families[0];
+            return (stream == null ? null : SKTypeface.FromStream(stream)) ?? SKTypeface.Default;
         }
 
         // Draws the key in the middle of the badge, sized to it: one letter fills more of it than a word.
@@ -498,107 +487,68 @@ namespace AstroHybrid.App.Services
                 }
         }
 
-        private static byte[] Render(int w, int h, Action<Graphics> draw)
+        private static byte[] Render(int w, int h, Action<SKCanvas> draw)
         {
-            using var bitmap = new Bitmap(w, h, PixelFormat.Format32bppArgb);
-            using (var g = Graphics.FromImage(bitmap))
+            using var bitmap = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
+            using (var canvas = new SKCanvas(bitmap))
             {
-                g.Clear(Color.Black);
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                draw(g);
+                canvas.Clear(SKColors.Black);
+                draw(canvas);
             }
-            var data = bitmap.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            var bgra = new byte[w * h * 4];
-            for (int y = 0; y < h; y++) Marshal.Copy(data.Scan0 + y * data.Stride, bgra, y * w * 4, w * 4);
-            bitmap.UnlockBits(data);
+            var pixels = bitmap.Bytes;
             var mask = new byte[w * h];
-            for (int p = 0; p < mask.Length; p++) mask[p] = bgra[p * 4 + 2];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) mask[y * w + x] = pixels[y * bitmap.RowBytes + x * 4 + 2];
             return mask;
         }
 
         // The text, as large as fits the box, centred on its ink.
-        private static byte[] TextMask(int w, int h, string text) => Render(w, h, g =>
+        private static byte[] TextMask(int w, int h, string text) => Render(w, h, canvas =>
         {
             for (int size = Math.Max(6, h * 2); size > 3; size--)
             {
-                using var path = new GraphicsPath();
-                path.AddString(text, Font.Value, (int)FontStyle.Regular, size, new PointF(0, 0), StringFormat.GenericTypographic);
-                var bounds = path.GetBounds();
+                using var paint = new SKPaint { Typeface = Font.Value, TextSize = size, IsAntialias = true, Color = SKColors.White };
+                using var path = paint.GetTextPath(text, 0, 0);
+                var bounds = path.TightBounds;
                 if (bounds.Width > w || bounds.Height > h) continue;
-                using var move = new Matrix();
-                move.Translate((w - bounds.Width) / 2f - bounds.X, (h - bounds.Height) / 2f - bounds.Y);
-                path.Transform(move);
-                g.FillPath(Brushes.White, path);
+                canvas.Translate((w - bounds.Width) / 2f - bounds.Left, (h - bounds.Height) / 2f - bounds.Top);
+                canvas.DrawPath(path, paint);
                 return;
             }
         });
 
         // A mouse outline with the pressed button filled.
-        private static byte[] MouseMask(int w, int h, string button) => Render(w, h, g =>
+        private static byte[] MouseMask(int w, int h, string button) => Render(w, h, canvas =>
         {
             float bh = h * 0.96f, bw = Math.Min(w * 0.96f, bh * 0.66f);
             float x0 = (w - bw) / 2, y0 = (h - bh) / 2;
             float line = Math.Max(1f, (float)Math.Round(Math.Min(bw, bh) / 9));
-            using var body = new GraphicsPath();
-            float r = bw / 2;
-            body.AddArc(x0, y0, bw, bw, 180, 180);
-            body.AddLine(x0 + bw, y0 + r, x0 + bw, y0 + bh - r);
-            body.AddArc(x0, y0 + bh - bw, bw, bw, 0, 180);
-            body.CloseFigure();
+            using var body = new SKPath();
+            body.AddRoundRect(new SKRect(x0, y0, x0 + bw, y0 + bh), bw / 2, bw / 2);
             float split = y0 + bh * 0.42f, mid = x0 + bw / 2;
+            using var fill = new SKPaint { IsAntialias = true, Color = SKColors.White };
             if (button == "left" || button == "right")
             {
-                g.SetClip(body);
-                g.FillRectangle(Brushes.White, button == "left" ? new RectangleF(x0, y0, mid - x0, split - y0) : new RectangleF(mid, y0, x0 + bw - mid, split - y0));
-                g.ResetClip();
+                canvas.Save();
+                canvas.ClipPath(body, SKClipOperation.Intersect, true);
+                canvas.DrawRect(button == "left" ? new SKRect(x0, y0, mid, split) : new SKRect(mid, y0, x0 + bw, split), fill);
+                canvas.Restore();
             }
-            using var pen = new Pen(Color.White, line);
-            g.DrawPath(pen, body);
-            g.DrawLine(pen, x0, split, x0 + bw, split);
-            g.DrawLine(pen, mid, y0, mid, split);
+            using var pen = new SKPaint { IsAntialias = true, Color = SKColors.White, Style = SKPaintStyle.Stroke, StrokeWidth = line };
+            canvas.DrawPath(body, pen);
+            canvas.DrawLine(x0, split, x0 + bw, split, pen);
+            canvas.DrawLine(mid, y0, mid, split, pen);
         });
 
-        // Resizes RGBA with premultiplied alpha, so the transparent edge does not darken the badge's rim.
+        // Resizes RGBA. Skia filters with premultiplied alpha, so the transparent edge does not darken the badge's rim.
         private static byte[] Resize(byte[] rgba, int w, int h, int newW, int newH)
         {
-            using var source = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
-            var data = source.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
-            var bgra = new byte[w * h * 4];
-            for (int p = 0; p < w * h; p++)
-            {
-                int a = rgba[p * 4 + 3];
-                bgra[p * 4] = (byte)(rgba[p * 4 + 2] * a / 255);
-                bgra[p * 4 + 1] = (byte)(rgba[p * 4 + 1] * a / 255);
-                bgra[p * 4 + 2] = (byte)(rgba[p * 4] * a / 255);
-                bgra[p * 4 + 3] = (byte)a;
-            }
-            for (int y = 0; y < h; y++) Marshal.Copy(bgra, y * w * 4, data.Scan0 + y * data.Stride, w * 4);
-            source.UnlockBits(data);
-            using var target = new Bitmap(newW, newH, PixelFormat.Format32bppPArgb);
-            using (var g = Graphics.FromImage(target))
-            {
-                g.CompositingMode = CompositingMode.SourceCopy;
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                using var wrap = new ImageAttributes();
-                wrap.SetWrapMode(WrapMode.TileFlipXY); // no dark seam from outside the source
-                g.DrawImage(source, new Rectangle(0, 0, newW, newH), 0, 0, w, h, GraphicsUnit.Pixel, wrap);
-            }
-            var outData = target.LockBits(new Rectangle(0, 0, newW, newH), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
-            var outBgra = new byte[newW * newH * 4];
-            for (int y = 0; y < newH; y++) Marshal.Copy(outData.Scan0 + y * outData.Stride, outBgra, y * newW * 4, newW * 4);
-            target.UnlockBits(outData);
+            using var straight = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+            for (int y = 0; y < h; y++) Marshal.Copy(rgba, y * w * 4, straight.GetPixels() + y * straight.RowBytes, w * 4);
+            using var source = straight.Copy(SKColorType.Rgba8888);
+            using var target = source.Resize(new SKImageInfo(newW, newH, SKColorType.Rgba8888, SKAlphaType.Unpremul), SKFilterQuality.High);
             var result = new byte[newW * newH * 4];
-            for (int p = 0; p < newW * newH; p++)
-            {
-                int a = outBgra[p * 4 + 3];
-                result[p * 4 + 3] = (byte)a;
-                if (a == 0) continue;
-                result[p * 4] = (byte)Math.Min(255, outBgra[p * 4 + 2] * 255 / a);
-                result[p * 4 + 1] = (byte)Math.Min(255, outBgra[p * 4 + 1] * 255 / a);
-                result[p * 4 + 2] = (byte)Math.Min(255, outBgra[p * 4] * 255 / a);
-            }
+            for (int y = 0; y < newH; y++) Marshal.Copy(target.GetPixels() + y * target.RowBytes, result, y * newW * 4, newW * 4);
             return result;
         }
     }

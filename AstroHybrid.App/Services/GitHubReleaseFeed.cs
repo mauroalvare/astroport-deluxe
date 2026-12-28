@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,7 +31,7 @@ namespace AstroHybrid.App.Services
                     }
                 }
             }
-            return JsonSerializer.Serialize(rows);
+            return JsonSerializer.Serialize(rows, CoreJson.Default.ListJsonElement);
         }
 
         internal static async Task<string> FetchAsync(HttpClient http, string repository, bool linux, CancellationToken token = default)
@@ -72,7 +73,7 @@ namespace AstroHybrid.App.Services
                 }
             }
             var prefix = "/" + repository + "/releases/download/" + Uri.EscapeDataString(tag) + "/";
-            string assetPath = null;
+            string? assetPath = null;
             foreach (Match match in Regex.Matches(html, "href=\"([^\"]+)\""))
             {
                 var path = WebUtility.HtmlDecode(match.Groups[1].Value);
@@ -103,11 +104,13 @@ namespace AstroHybrid.App.Services
             var fields = checksum.Trim().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             if (checksum.Length > 4096 || fields.Length != 2 || !Regex.IsMatch(fields[0], @"^[a-fA-F0-9]{64}$") || fields[1].TrimStart('*') != filename)
                 throw new InvalidOperationException("Release checksum does not match the selected package");
-            return JsonSerializer.Serialize(new[] { new {
-                tag_name = tag, name = "AstroHybrid " + tag, prerelease = false,
-                body = "Release notes: " + web + "/releases/tag/" + Uri.EscapeDataString(tag),
-                assets = new[] { new { name = filename, browser_download_url = url, size, digest = "sha256:" + fields[0].ToLowerInvariant() } }
-            }});
+            var asset = new JsonObject { ["name"] = filename, ["browser_download_url"] = url, ["size"] = size, ["digest"] = "sha256:" + fields[0].ToLowerInvariant() };
+            return new JsonArray(new JsonObject
+            {
+                ["tag_name"] = tag, ["name"] = "Astroport Deluxe " + tag, ["prerelease"] = false,
+                ["body"] = "Release notes: " + web + "/releases/tag/" + Uri.EscapeDataString(tag),
+                ["assets"] = new JsonArray(asset)
+            }).ToJsonString();
         }
 
         internal static string Digest(string value)

@@ -8,17 +8,11 @@ namespace AstroHybrid.App.Services
     public class SettingsManager
     {
         private readonly string _settingsPath;
-        private readonly JsonSerializerOptions _jsonOptions;
         private AppSettings? _cachedSettings;
 
         public SettingsManager(string rootDirectory)
         {
             _settingsPath = Path.Combine(rootDirectory, "Build", "astrohybrid-settings.json");
-            _jsonOptions = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                PropertyNameCaseInsensitive = true
-            };
         }
 
         public AppSettings Load()
@@ -46,7 +40,7 @@ namespace AstroHybrid.App.Services
             {
                 var json = File.ReadAllText(path);
                 if (string.IsNullOrWhiteSpace(json)) return null;
-                return JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions);
+                return JsonSerializer.Deserialize(json, CoreJson.Indented.AppSettings);
             }
             catch
             {
@@ -54,7 +48,13 @@ namespace AstroHybrid.App.Services
             }
         }
 
+        // The interface and a background task (an update, a repair) can save at the same time.
         public void Save(AppSettings settings)
+        {
+            lock (_settingsPath) SaveLocked(settings);
+        }
+
+        private void SaveLocked(AppSettings settings)
         {
             _cachedSettings = settings;
             var directory = Path.GetDirectoryName(_settingsPath);
@@ -63,7 +63,7 @@ namespace AstroHybrid.App.Services
                 Directory.CreateDirectory(directory);
             }
 
-            var json = JsonSerializer.Serialize(settings, _jsonOptions);
+            var json = JsonSerializer.Serialize(settings, CoreJson.Indented.AppSettings);
             var tempPath = _settingsPath + ".tmp";
             var backupPath = _settingsPath + ".bak";
             File.WriteAllText(tempPath, json);

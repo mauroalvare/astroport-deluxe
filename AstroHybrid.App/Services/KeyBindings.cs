@@ -3,7 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+#if ASTROPORT
+using Avalonia.Input;
+#else
 using System.Windows.Input;
+#endif
 using AstroHybrid.App.Models;
 
 namespace AstroHybrid.App.Services

@@ -1,10 +1,9 @@
 using System;
-using System.Drawing;
-using System.Drawing.Text;
+using Astroport.Text;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows.Forms;
+using SkiaSharp;
 
 namespace AstroHybrid.App.Services
 {
@@ -12,7 +11,7 @@ namespace AstroHybrid.App.Services
     // inside a field at the value being chosen. Raising the field until the symbol disappears finds where the
     // display stops getting brighter: first a small area (peak), then the whole screen (full frame); the third
     // screen picks the brightness of menus and HUD (paper white). It runs as its own process
-    // (AstroHybrid.exe --hdr-calibrate <result file> <peak> <full frame> <paper white>) so a graphics driver
+    // (AstroHybrid.exe --hdr-calibrate <result file> <peak> <full frame> <paper white> [es]) so a graphics driver
     // problem cannot take the launcher down.
     public sealed class HdrCalibrationResult
     {
@@ -70,8 +69,8 @@ namespace AstroHybrid.App.Services
             start.FullFrame = Math.Max(HdrOptions.MinFullFrame, Math.Min(start.Peak, start.FullFrame));
             try
             {
-                using var form = new CalibrationForm(display, start);
-                form.ShowDialog();
+                using var form = new CalibrationWindow(display, start, args.Length > 5 ? args[5] : null);
+                form.Run();
                 if (form.Error != null)
                 {
                     TryWrite(resultPath + ".error", form.Error);
@@ -174,37 +173,50 @@ namespace AstroHybrid.App.Services
             }
         }
 
-        private sealed class CalibrationForm : Form
+        private sealed class CalibrationWindow : IDisposable
         {
             private readonly HdrDisplayInfo _display;
             private readonly D3DPresenter _presenter = new D3DPresenter();
+            private readonly WindowProcedure _procedure;
             private uint[] _texels = Array.Empty<uint>();
+            private IntPtr _window;
             private int _step;
 
             public HdrCalibrationResult Values { get; }
             public bool Saved { get; private set; }
             public string? Error { get; private set; }
 
-            public CalibrationForm(HdrDisplayInfo display, HdrCalibrationResult start)
+            public CalibrationWindow(HdrDisplayInfo display, HdrCalibrationResult start, string? language)
             {
                 _display = display;
+                Say.Use(Tongue.Find(language));
                 Values = start;
-                Text = "AstroHybrid HDR calibration";
-                FormBorderStyle = FormBorderStyle.None;
-                StartPosition = FormStartPosition.Manual;
-                Bounds = Screen.PrimaryScreen.Bounds;
-                BackColor = Color.Black;
-                KeyPreview = true;
-                ShowInTaskbar = true;
-                SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
+                _procedure = OnMessage; // kept alive for as long as Windows can call it
             }
 
-            protected override void OnShown(EventArgs e)
+            // A borderless window over the game's display and its message loop, until it closes.
+            public void Run()
             {
-                base.OnShown(e);
+                const string className = "AstroportHdrCalibration";
+                var instance = GetModuleHandleW(null);
+                var name = Marshal.StringToHGlobalUni(className);
+                var definition = new WindowClass
+                {
+                    Size = (uint)Marshal.SizeOf<WindowClass>(),
+                    Procedure = Marshal.GetFunctionPointerForDelegate(_procedure),
+                    Instance = instance,
+                    Cursor = IntPtr.Zero,
+                    ClassName = name,
+                };
+                RegisterClassExW(ref definition);
+                _window = CreateWindowExW(0x00040000 /* taskbar */, className, "Astroport Deluxe HDR", 0x90000000 /* popup, visible */,
+                    _display.Left, _display.Top, _display.Width, _display.Height, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);
+                Marshal.FreeHGlobal(name);
+                if (_window == IntPtr.Zero) throw new InvalidOperationException("Windows did not open the calibration window.");
+                SetForegroundWindow(_window);
                 try
                 {
-                    _presenter.Create(Handle, ClientSize.Width, ClientSize.Height);
+                    _presenter.Create(_window, _display.Width, _display.Height);
                     Redraw();
                 }
                 catch (Exception ex)
@@ -212,34 +224,62 @@ namespace AstroHybrid.App.Services
                     Error = ex.Message;
                     Close();
                 }
+                while (GetMessageW(out var message, IntPtr.Zero, 0, 0) > 0) DispatchMessageW(ref message);
             }
 
-            protected override void OnPaintBackground(PaintEventArgs e) { }
-
-            protected override void OnPaint(PaintEventArgs e)
+            private void Close()
             {
-                if (_presenter.Ready) Redraw();
+                if (_window == IntPtr.Zero) return;
+                var window = _window;
+                _window = IntPtr.Zero;
+                _presenter.Dispose();
+                DestroyWindow(window);
             }
 
-            protected override void OnKeyDown(KeyEventArgs e)
+            private IntPtr OnMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam)
             {
-                base.OnKeyDown(e);
-                var stepSize = e.Shift ? 100 : 10;
-                switch (e.KeyCode)
+                switch (message)
                 {
-                    case Keys.Escape:
+                    case 0x0002: // WM_DESTROY
+                        PostQuitMessage(0);
+                        return IntPtr.Zero;
+                    case 0x0010: // WM_CLOSE
+                        Close();
+                        return IntPtr.Zero;
+                    case 0x0014: // WM_ERASEBKGND
+                        return new IntPtr(1);
+                    case 0x000F: // WM_PAINT
+                        ValidateRect(window, IntPtr.Zero);
+                        if (_presenter.Ready) Redraw();
+                        return IntPtr.Zero;
+                    case 0x0020: // WM_SETCURSOR
+                        SetCursor(IntPtr.Zero);
+                        return new IntPtr(1);
+                    case 0x0100: // WM_KEYDOWN
+                        OnKey((int)wParam);
+                        return IntPtr.Zero;
+                }
+                return DefWindowProcW(window, message, wParam, lParam);
+            }
+
+            private void OnKey(int key)
+            {
+                var stepSize = (GetKeyState(0x10) & 0x8000) != 0 ? 100 : 10;
+                switch (key)
+                {
+                    case 0x1B: // Esc
                         Close();
                         return;
-                    case Keys.Right:
-                    case Keys.Up:
+                    case 0x27: // Right
+                    case 0x26: // Up
                         Change(stepSize);
                         break;
-                    case Keys.Left:
-                    case Keys.Down:
+                    case 0x25: // Left
+                    case 0x28: // Down
                         Change(-stepSize);
                         break;
-                    case Keys.Enter:
-                    case Keys.Space:
+                    case 0x0D: // Enter
+                    case 0x20: // Space
                         if (_step == 2)
                         {
                             Saved = true;
@@ -248,13 +288,12 @@ namespace AstroHybrid.App.Services
                         }
                         _step++;
                         break;
-                    case Keys.Back:
+                    case 0x08: // Backspace
                         if (_step > 0) _step--;
                         break;
                     default:
                         return;
                 }
-                e.Handled = true;
                 Redraw();
             }
 
@@ -301,82 +340,112 @@ namespace AstroHybrid.App.Services
                 var lut = new uint[256];
                 for (var i = 0; i < 256; i++)
                     lut[i] = i == 0 ? HdrOptions.PackPqGrey(0) : HdrOptions.PackPqGrey(Values.PaperWhite * Math.Pow(i / 255.0, 2.2));
-                using var bitmap = new Bitmap(width, band, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-                using (var g = Graphics.FromImage(bitmap))
+                using var bitmap = new SKBitmap(new SKImageInfo(width, band, SKColorType.Bgra8888, SKAlphaType.Premul));
+                using (var canvas = new SKCanvas(bitmap))
                 {
-                    g.Clear(Color.Black);
-                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    canvas.Clear(SKColors.Black);
                     var size = Math.Max(14f, band / 9f);
-                    using var title = new Font("Segoe UI Semibold", size * 1.25f, GraphicsUnit.Pixel);
-                    using var body = new Font("Segoe UI", size, GraphicsUnit.Pixel);
+                    using var semibold = SKTypeface.FromFamilyName(Letters, SKFontStyleWeight.SemiBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
+                    using var regular = SKTypeface.FromFamilyName(Letters);
+                    using var title = new SKPaint { Typeface = semibold, TextSize = size * 1.25f, IsAntialias = true, Color = SKColors.White };
+                    using var body = new SKPaint { Typeface = regular, TextSize = size, IsAntialias = true };
                     var x = width / 20f;
-                    var y = band / 10f;
-                    g.DrawString(lines[0], title, Brushes.White, x, y);
-                    y += title.GetHeight(g) * 1.15f;
+                    var y = band / 10f + size * 1.25f;
+                    canvas.DrawText(lines[0], x, y, title);
+                    y += size * 1.7f;
                     for (var i = 1; i < lines.Length; i++)
                     {
-                        g.DrawString(lines[i], body, i == lines.Length - 1 ? Brushes.Gray : Brushes.Gainsboro, x, y);
-                        y += body.GetHeight(g) * 1.1f;
+                        body.Color = i == lines.Length - 1 ? SKColors.Gray : SKColors.Gainsboro;
+                        canvas.DrawText(lines[i], x, y, body);
+                        y += size * 1.5f;
                     }
                 }
-                var data = bitmap.LockBits(new Rectangle(0, 0, width, band), System.Drawing.Imaging.ImageLockMode.ReadOnly,
-                    System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-                try
+                var pixels = bitmap.Bytes;
+                var top = height - band;
+                for (var y = 0; y < band; y++)
                 {
-                    var row = new int[width];
-                    var top = height - band;
-                    for (var y = 0; y < band; y++)
-                    {
-                        Marshal.Copy(data.Scan0 + y * data.Stride, row, 0, width);
-                        var offset = (top + y) * width;
-                        for (var x = 0; x < width; x++) _texels[offset + x] = lut[(row[x] >> 8) & 0xFF];
-                    }
-                }
-                finally
-                {
-                    bitmap.UnlockBits(data);
+                    var offset = (top + y) * width;
+                    var row = y * bitmap.RowBytes;
+                    for (var x = 0; x < width; x++) _texels[offset + x] = lut[pixels[row + x * 4 + 1]];
                 }
             }
 
+            private static string Letters => Say.Tongue.Glyphs?.Split(',')[0] ?? "Segoe UI";
+
             private string[] Instructions()
             {
-                const string keys = "Left/Right: change (hold Shift for bigger steps)    Enter: next    Backspace: back    Esc: cancel";
+                string keys = new Say("Left / Right: change (Shift for bigger steps)    Enter: next    Backspace: back    Esc: cancel");
+                string Reports(double nits) => new Say($"Windows reports {(int)Math.Round(nits)} nits for this display.") + (Say)keys;
                 switch (_step)
                 {
                     case 0:
-                        return new[]
+                        return new string[]
                         {
-                            string.Format(CultureInfo.InvariantCulture, "HDR calibration 1/3 - peak brightness: {0} nits", Values.Peak),
-                            "Raise the value until the symbol in the square just disappears, then press Enter.",
-                            string.Format(CultureInfo.InvariantCulture, "Windows reports {0:0} nits for this display. {1}", _display.MaxLuminance, keys),
+                            new Say($"HDR 1/3 - peak brightness: {Values.Peak} nits"),
+                            new Say("Raise the value until the symbol in the square just disappears, then press Enter."),
+                            Reports(_display.MaxLuminance),
                         };
                     case 1:
-                        return new[]
+                        return new string[]
                         {
-                            string.Format(CultureInfo.InvariantCulture, "HDR calibration 2/3 - full-screen brightness: {0} nits", Values.FullFrame),
-                            "Raise the value until the symbol just disappears, then press Enter.",
-                            string.Format(CultureInfo.InvariantCulture, "Windows reports {0:0} nits for this display. {1}", _display.MaxFullFrameLuminance, keys),
+                            new Say($"HDR 2/3 - full-screen brightness: {Values.FullFrame} nits"),
+                            new Say("Raise the value until the symbol just disappears, then press Enter."),
+                            Reports(_display.MaxFullFrameLuminance),
                         };
                     default:
-                        return new[]
+                        return new string[]
                         {
-                            string.Format(CultureInfo.InvariantCulture, "HDR calibration 3/3 - menus and HUD (paper white): {0} nits", Values.PaperWhite),
-                            "Choose how bright mid-tones, menus and the HUD look: 200 nits suits most rooms, 300 is the game's own. Enter saves.",
+                            new Say($"HDR 3/3 - menus and HUD: {Values.PaperWhite} nits"),
+                            new Say("Choose how bright menus and mid-tones look: 200 suits most rooms, 300 is the game's own. Enter saves."),
                             keys,
                         };
                 }
             }
 
-            protected override void Dispose(bool disposing)
+            public void Dispose() => _presenter.Dispose();
+
+            [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+            private delegate IntPtr WindowProcedure(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+            [StructLayout(LayoutKind.Sequential)]
+            private struct WindowClass
             {
-                _presenter.Dispose();
-                base.Dispose(disposing);
+                public uint Size, Style;
+                public IntPtr Procedure;
+                public int ClassExtra, WindowExtra;
+                public IntPtr Instance, Icon, Cursor, Background, MenuName, ClassName, SmallIcon;
             }
+
+            [StructLayout(LayoutKind.Sequential)]
+            private struct Message
+            {
+                public IntPtr Window;
+                public uint Id;
+                public IntPtr WParam, LParam;
+                public uint Time;
+                public int X, Y;
+                public uint Private;
+            }
+
+            [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] private static extern IntPtr GetModuleHandleW(string? name);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern ushort RegisterClassExW(ref WindowClass definition);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+            private static extern IntPtr CreateWindowExW(uint extended, string className, string title, uint style, int x, int y, int width, int height,
+                IntPtr parent, IntPtr menu, IntPtr instance, IntPtr parameter);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern bool DestroyWindow(IntPtr window);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern bool SetForegroundWindow(IntPtr window);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern int GetMessageW(out Message message, IntPtr window, uint first, uint last);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern IntPtr DispatchMessageW(ref Message message);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern void PostQuitMessage(int code);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern IntPtr DefWindowProcW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern bool ValidateRect(IntPtr window, IntPtr area);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern IntPtr SetCursor(IntPtr cursor);
+            [DllImport("user32.dll", ExactSpelling = true)] private static extern short GetKeyState(int key);
         }
 
         // A flip-model DXGI swapchain in R10G10B10A2 with the ST 2084 / BT.2020 colour space (HDR10), filled
         // from the CPU with UpdateSubresource: no shaders. COM calls go through the vtables (d3d11.h/dxgi1_4.h order).
-        private sealed class D3DPresenter : IDisposable
+        private sealed unsafe class D3DPresenter : IDisposable
         {
             private IntPtr _device, _context, _swapchain;
 
@@ -394,9 +463,9 @@ namespace AstroHybrid.App.Services
                 IntPtr adapter = IntPtr.Zero, factory = IntPtr.Zero, swapchain1 = IntPtr.Zero;
                 try
                 {
-                    Check(Call<GetAdapterFn>(dxgiDevice, 7)(dxgiDevice, out adapter), "IDXGIDevice::GetAdapter");
+                    Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)HdrDisplay.Slot(dxgiDevice, 7))(dxgiDevice, &adapter), "IDXGIDevice::GetAdapter");
                     var factoryId = new Guid("50c83a1c-e072-4c48-87b0-3630fa36a6d0");
-                    Check(Call<GetParentFn>(adapter, 6)(adapter, ref factoryId, out factory), "IDXGIAdapter::GetParent");
+                    Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)HdrDisplay.Slot(adapter, 6))(adapter, &factoryId, &factory), "IDXGIAdapter::GetParent");
                     var desc = new SwapChainDesc1
                     {
                         Width = (uint)Width,
@@ -407,13 +476,14 @@ namespace AstroHybrid.App.Services
                         BufferCount = 2,
                         SwapEffect = 4, // DXGI_SWAP_EFFECT_FLIP_DISCARD
                     };
-                    Check(Call<CreateSwapChainForHwndFn>(factory, 15)(factory, _device, hwnd, ref desc, IntPtr.Zero, IntPtr.Zero, out swapchain1),
-                        "IDXGIFactory2::CreateSwapChainForHwnd");
+                    Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, SwapChainDesc1*, IntPtr, IntPtr, IntPtr*, int>)HdrDisplay.Slot(factory, 15))(
+                        factory, _device, hwnd, &desc, IntPtr.Zero, IntPtr.Zero, &swapchain1), "IDXGIFactory2::CreateSwapChainForHwnd");
                     _swapchain = Query(swapchain1, new Guid("94d99bdb-f1f8-4ab0-b236-7da0170edab1"));
                     const uint hdr10 = 12; // DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
-                    Check(Call<CheckColorSpaceFn>(_swapchain, 37)(_swapchain, hdr10, out var support), "CheckColorSpaceSupport");
+                    uint support;
+                    Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, uint*, int>)HdrDisplay.Slot(_swapchain, 37))(_swapchain, hdr10, &support), "CheckColorSpaceSupport");
                     if ((support & 1) == 0) throw new InvalidOperationException("The display does not accept HDR10 output (is Windows HDR on?).");
-                    Check(Call<SetColorSpaceFn>(_swapchain, 38)(_swapchain, hdr10), "SetColorSpace1");
+                    Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, int>)HdrDisplay.Slot(_swapchain, 38))(_swapchain, hdr10), "SetColorSpace1");
                 }
                 finally
                 {
@@ -427,18 +497,19 @@ namespace AstroHybrid.App.Services
             public void Present(uint[] texels)
             {
                 var textureId = new Guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
-                Check(Call<GetBufferFn>(_swapchain, 9)(_swapchain, 0, ref textureId, out var buffer), "IDXGISwapChain::GetBuffer");
-                var pin = GCHandle.Alloc(texels, GCHandleType.Pinned);
+                IntPtr buffer;
+                Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, Guid*, IntPtr*, int>)HdrDisplay.Slot(_swapchain, 9))(_swapchain, 0, &textureId, &buffer), "IDXGISwapChain::GetBuffer");
                 try
                 {
-                    Call<UpdateSubresourceFn>(_context, 48)(_context, buffer, 0, IntPtr.Zero, pin.AddrOfPinnedObject(), (uint)(Width * 4), 0);
+                    fixed (uint* data = texels)
+                        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, IntPtr, void*, uint, uint, void>)HdrDisplay.Slot(_context, 48))(
+                            _context, buffer, 0, IntPtr.Zero, data, (uint)(Width * 4), 0);
                 }
                 finally
                 {
-                    pin.Free();
                     Release(buffer);
                 }
-                Check(Call<PresentFn>(_swapchain, 8)(_swapchain, 1, 0), "IDXGISwapChain::Present");
+                Check(((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, int>)HdrDisplay.Slot(_swapchain, 8))(_swapchain, 1, 0), "IDXGISwapChain::Present");
             }
 
             public void Dispose()
@@ -465,9 +536,6 @@ namespace AstroHybrid.App.Services
                 if (unknown != IntPtr.Zero) Marshal.Release(unknown);
             }
 
-            private static T Call<T>(IntPtr instance, int slot) where T : Delegate =>
-                (T)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(instance), slot * IntPtr.Size), typeof(T));
-
             [StructLayout(LayoutKind.Sequential)]
             private struct SwapChainDesc1
             {
@@ -477,17 +545,6 @@ namespace AstroHybrid.App.Services
             [DllImport("d3d11.dll")]
             private static extern int D3D11CreateDevice(IntPtr adapter, int driverType, IntPtr software, uint flags, IntPtr featureLevels,
                 uint featureLevelCount, uint sdkVersion, out IntPtr device, out int featureLevel, out IntPtr context);
-
-            [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int GetAdapterFn(IntPtr self, out IntPtr adapter);
-            [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int GetParentFn(IntPtr self, ref Guid riid, out IntPtr parent);
-            [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-            private delegate int CreateSwapChainForHwndFn(IntPtr self, IntPtr device, IntPtr hwnd, ref SwapChainDesc1 desc, IntPtr fullscreen, IntPtr output, out IntPtr swapchain);
-            [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int CheckColorSpaceFn(IntPtr self, uint colorSpace, out uint support);
-            [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int SetColorSpaceFn(IntPtr self, uint colorSpace);
-            [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int GetBufferFn(IntPtr self, uint index, ref Guid riid, out IntPtr surface);
-            [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-            private delegate void UpdateSubresourceFn(IntPtr self, IntPtr resource, uint subresource, IntPtr box, IntPtr data, uint rowPitch, uint depthPitch);
-            [UnmanagedFunctionPointer(CallingConvention.StdCall)] private delegate int PresentFn(IntPtr self, uint syncInterval, uint flags);
         }
     }
 }
