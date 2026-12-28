@@ -50,6 +50,9 @@ together with `Tools/release/make_release_linux.sh`, tries the result on a clean
 gh release create v1.0.1 --repo mauroalvare/astroport-deluxe --title "Astroport Deluxe 1.0.1" --notes-file notes.md Build\releases\Astroport-Deluxe-1.0.1-Windows-x64.zip Build\releases\Astroport-Deluxe-1.0.1-Windows-x64.zip.sha256
 ```
 
+Add `--prerelease` while there is something important left to try, and a `SHA256SUMS` with the line of every package: the README sends
+people there.
+
 The first lines of the notes are shown in the launcher, so start with what the player will notice.
 
 If a version turns out to be bad, publish a higher one that fixes it: installed launchers never go back by themselves. Players can
